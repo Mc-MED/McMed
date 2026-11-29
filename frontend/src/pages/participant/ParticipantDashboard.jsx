@@ -6,6 +6,7 @@ import { fetchCourses } from '../../api/courses'
 import { fetchTopics, fetchTopicFileBlob, fetchProgress, toggleFileProgress, fetchTopicQuiz, submitTopicQuiz, fetchTopicQuizResults } from '../../api/documents'
 import PdfViewer from '../../components/PdfViewer'
 import QuizPanel from './QuizPanel'
+import { logout } from '../../api/session'
 
 function decodeJwt(token) {
   try {
@@ -533,8 +534,7 @@ export default function ParticipantDashboard() {
   }, [activeCard, recertFetched])
 
   function handleLogout() {
-    localStorage.removeItem('participant_access_token')
-    localStorage.removeItem('participant_refresh_token')
+    logout('participant_')
     navigate('/zaloguj-sie')
   }
 

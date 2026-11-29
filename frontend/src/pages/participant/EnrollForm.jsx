@@ -7,6 +7,7 @@ import { startPayment } from '../../api/payments'
 
 const EMPTY = {
   course: '',
+  website: '',  // pułapka na boty — ukryte pole, człowiek go nie wypełni
   first_name: '',
   last_name: '',
   pesel: '',
@@ -193,7 +194,11 @@ export default function EnrollForm() {
         return
       }
       setStatus('error')
-      if (data && typeof data === 'object') {
+      if (err.response?.status === 429) {
+        setServerError('Zbyt wiele prób zapisu z tego połączenia. Spróbuj ponownie za godzinę lub skontaktuj się z nami.')
+      } else if (data?.detail) {
+        setServerError(data.detail)
+      } else if (data && typeof data === 'object') {
         const fieldErrors = {}
         for (const [key, val] of Object.entries(data)) {
           fieldErrors[key] = Array.isArray(val) ? val[0] : val
@@ -570,6 +575,9 @@ export default function EnrollForm() {
       </div>
 
       <form onSubmit={isLoggedIn ? handleFullLoggedInSubmit : handleSubmit} className="max-w-2xl mx-auto space-y-6">
+        <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+          <label>Strona www <input type="text" name="website" value={form.website} onChange={handleChange} tabIndex={-1} autoComplete="off" /></label>
+        </div>
 
         {/* Wybór kursu */}
         <section className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">

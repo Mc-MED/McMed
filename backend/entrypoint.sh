@@ -8,6 +8,8 @@ if [ "$#" -gt 0 ]; then
 fi
 
 python manage.py migrate --noinput
+# Wygasłe refresh tokeny (rotacja JWT co odświeżenie dodaje wiersze do token_blacklist)
+python manage.py flushexpiredtokens
 python manage.py collectstatic --noinput
 
 exec gunicorn config.wsgi:application \

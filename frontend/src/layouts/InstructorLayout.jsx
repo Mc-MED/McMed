@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, NavLink, Navigate, useNavigate } from 'react-router-dom'
 import NotFound from '../pages/NotFound'
 import { fetchMe } from '../api/instructor'
+import { logout } from '../api/session'
 
 const NAV = [
   { to: '/prowadzacy/kursy', label: 'Kursy', icon: '📋' },
@@ -17,8 +18,7 @@ export default function InstructorLayout() {
   }, [isAuthenticated])
 
   function handleLogout() {
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
+    logout()
     navigate('/prowadzacy')
   }
 

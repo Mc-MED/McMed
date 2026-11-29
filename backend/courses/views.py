@@ -5,7 +5,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import get_connection
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import generics, status
@@ -32,8 +32,25 @@ from rest_framework.exceptions import ValidationError
 from users.emails import send_activation_email, send_course_email, send_instructor_invite_email
 from users.models import PasswordResetToken
 from users.views import sync_account_email, EmailTakenError, EMAIL_TAKEN_MSG, _admin_find_user, _frontend_url
+from users.security import password_errors, revoke_user_tokens
+from rest_framework.throttling import AnonRateThrottle
+
+from config.throttles import EnrollRateThrottle
 
 logger = logging.getLogger(__name__)
+audit = logging.getLogger('audit')
+
+FULL_MSG = 'Brak wolnych miejsc na wybranym kursie.'
+
+
+def _who(request):
+    return f'{request.user.username} (id={request.user.pk})'
+
+
+def _lock_course_with_spot(course_id):
+    """Kurs zablokowany do końca transakcji (równoległe zapisy nie przekroczą limitu miejsc) albo None, gdy pełny."""
+    course = Course.objects.select_for_update().get(pk=course_id)
+    return None if course.is_full else course
 
 User = get_user_model()
 
@@ -50,12 +67,21 @@ class PublicCourseListView(generics.ListAPIView):
 class PublicEnrollView(generics.CreateAPIView):
     permission_classes = [AllowAny]
     serializer_class   = PublicEnrollmentSerializer
+    # AnonRateThrottle (200/dzień) ogranicza też nieudane próby — EnrollRateThrottle liczy tylko udane zapisy
+    throttle_classes   = [AnonRateThrottle, EnrollRateThrottle]
+
+    PENDING_ACCOUNT = {
+        'email': 'Konto z tym adresem e-mail już istnieje, ale nie zostało jeszcze aktywowane. Sprawdź skrzynkę mailową.',
+        'email_exists': True, 'account_active': False,
+    }
 
     def create(self, request, *args, **kwargs):
-        password = request.data.get('password', '')
+        # Ukryte pole formularza — wypełniają je tylko boty
+        if request.data.get('website'):
+            logging.getLogger('security').warning('Zapis odrzucony (honeypot): %s', request.data.get('email', ''))
+            return Response({'detail': 'Nie udało się zapisać. Spróbuj ponownie.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if len(password) < 8:
-            return Response({'password': 'Hasło musi mieć min. 8 znaków.'}, status=status.HTTP_400_BAD_REQUEST)
+        password = request.data.get('password', '')
 
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -73,26 +99,34 @@ class PublicEnrollView(generics.CreateAPIView):
                     {'email': msg, 'email_exists': True, 'account_active': True},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            else:
-                msg = 'Konto z tym adresem e-mail już istnieje, ale nie zostało jeszcze aktywowane. Sprawdź skrzynkę mailową.'
-                return Response(
-                    {'email': msg, 'email_exists': True, 'account_active': False},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+            return Response(self.PENDING_ACCOUNT, status=status.HTTP_400_BAD_REQUEST)
+
+        errors = password_errors(password, User(username=email.lower(), email=email,
+                                                first_name=first_name, last_name=last_name))
+        if errors:
+            return Response({'password': ' '.join(errors)}, status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
-            user = User.objects.create_user(
-                username=email.lower(),
-                email=email,
-                password=password,
-                first_name=first_name,
-                last_name=last_name,
-                is_active=False,
-            )
+            if _lock_course_with_spot(vd['course'].pk) is None:
+                return Response({'course': FULL_MSG}, status=status.HTTP_400_BAD_REQUEST)
+            # Podwójne wysłanie formularza (także na dwa różne kursy): konto założył już równoległy request
+            try:
+                with transaction.atomic():
+                    user = User.objects.create_user(
+                        username=email.lower(),
+                        email=email,
+                        password=password,
+                        first_name=first_name,
+                        last_name=last_name,
+                        is_active=False,
+                    )
+            except IntegrityError:
+                return Response(self.PENDING_ACCOUNT, status=status.HTTP_400_BAD_REQUEST)
             from users.models import ActivationToken
             activation = ActivationToken.objects.create(user=user)
             enrollment = serializer.save(user=user)
 
+        EnrollRateThrottle().record_success(request, self)
         self._send_enrollment_email(enrollment, activation.token)
         issue_proforma_on_commit(enrollment)
 
@@ -189,6 +223,8 @@ class AdminEnrollmentDetailView(generics.RetrieveUpdateDestroyAPIView):
     http_method_names  = ['get', 'patch', 'delete']
 
     def perform_update(self, serializer):
+        audit.info('%s zmienił zapis %s: pola %s', _who(self.request), serializer.instance.pk,
+                   sorted(serializer.validated_data))
         # Poprawiony email w zapisie → ten sam email i login w koncie uczestnika
         new_email = serializer.validated_data.get('email')
         user = serializer.instance.user
@@ -202,6 +238,8 @@ class AdminEnrollmentDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_destroy(self, instance):
         user = instance.user
+        audit.info('%s trwale usunął zapis %s (%s %s)', _who(self.request), instance.pk,
+                   instance.first_name, instance.last_name)
         instance.delete()
         # Jeśli user nie ma innych zapisów, usuń jego konto – inaczej blokuje ponowną rejestrację
         if user and not user.enrollments.filter(is_deleted=False).exists():
@@ -243,8 +281,12 @@ def invite_instructor(request, pk):
 
     with transaction.atomic():
         if not user.is_active:
+            # Nieaktywne konto mógł założyć ktoś obcy przez formularz zapisu, podając adres prowadzącego
+            # i własne hasło — to hasło nie może dać wejścia do panelu prowadzącego.
+            user.set_unusable_password()
             user.is_active = True
-            user.save(update_fields=['is_active'])
+            user.save(update_fields=['is_active', 'password'])
+            revoke_user_tokens(user)
         instructor.user = user
         instructor.save(update_fields=['user'])
         # Zaproszenie ważne dłużej niż zwykły reset hasła (2 h)
@@ -256,6 +298,7 @@ def invite_instructor(request, pk):
         first_name=instructor.first_name,
         set_password_link=f'{_frontend_url()}/reset-hasla/{token.token}?panel=prowadzacy',
     )
+    audit.info('%s zaprosił prowadzącego %s (konto id=%s)', _who(request), instructor.pk, user.pk)
     return Response(InstructorSerializer(instructor).data)
 
 
@@ -306,6 +349,13 @@ class InstructorEnrollmentDetailView(generics.UpdateAPIView):
         context['editable_fields'] = [practical_field(r, t) for r in roles for t in PRACTICAL_TASKS]
         return context
 
+    def perform_update(self, serializer):
+        changed = {f: v for f, v in serializer.validated_data.items()
+                   if f in serializer.context['editable_fields']}
+        serializer.save()
+        if changed:
+            audit.info('%s zmienił oceny zapisu %s: %s', _who(self.request), serializer.instance.pk, changed)
+
 
 @api_view(['POST'])
 @permission_classes([IsAdminUser])
@@ -319,6 +369,7 @@ def soft_delete_enrollment(request, pk):
     enrollment.deleted_at = timezone.now()
     enrollment.deletion_reason = reason
     enrollment.save()
+    audit.info('%s usunął (soft) zapis %s', _who(request), pk)
     return Response(EnrollmentSerializer(enrollment).data)
 
 
@@ -366,6 +417,7 @@ def anonymize_enrollment(request, pk):
         return Response(status=status.HTTP_404_NOT_FOUND)
     # Skany certyfikatu i oświadczenia też zawierają dane osobowe
     EnrollmentDocument.objects.filter(enrollment_id=pk).delete()
+    audit.info('%s zanonimizował zapis %s', _who(request), pk)
     enrollment = Enrollment.objects.select_related('course').get(pk=pk)
     return Response(EnrollmentSerializer(enrollment).data)
 
@@ -399,6 +451,47 @@ class MyProfileView(generics.GenericAPIView):
         })
 
 
+def _personal_data_errors(data):
+    """Walidacja danych z pełnego formularza zalogowanego (enroll_me nie używa serializera).
+    Normalizuje data w miejscu: birth_date → date, teksty → str przycięte do długości pól modelu."""
+    from django.core.validators import validate_email
+    from django.core.exceptions import ValidationError as DjangoValidationError
+
+    errors = {}
+    for f in ['first_name', 'last_name', 'pesel', 'email', 'phone', 'zip_code', 'city', 'street',
+              'house_number', 'apartment_number']:
+        data[f] = str(data.get(f) or '').strip()
+        max_length = Enrollment._meta.get_field(f).max_length
+        if max_length and len(data[f]) > max_length:
+            errors[f] = f'Maksymalnie {max_length} znaków.'
+    if not (data['pesel'].isdigit() and len(data['pesel']) == 11):
+        errors['pesel'] = 'PESEL musi składać się z 11 cyfr.'
+    try:
+        validate_email(data['email'])
+    except DjangoValidationError:
+        errors['email'] = 'Podaj poprawny adres e-mail.'
+    try:
+        data['birth_date'] = datetime.date.fromisoformat(str(data.get('birth_date') or ''))
+    except ValueError:
+        errors['birth_date'] = 'Podaj poprawną datę urodzenia.'
+    return errors
+
+
+def _active_enrollment(user):
+    today = timezone.now().date()
+    return Enrollment.objects.filter(user=user, is_deleted=False).filter(
+        Q(course__course_type='kpp',    course__end_date__isnull=True)
+        | Q(course__course_type='kpp',    course__end_date__gt=today)
+        | Q(course__course_type='recert', course__exam_date__isnull=True)
+        | Q(course__course_type='recert', course__exam_date__gt=today)
+    ).select_related('course').first()
+
+
+def _active_enrollment_error(active):
+    return {'course': f'Masz już aktywny zapis na kurs „{active.course.name}". '
+                      'Możesz zapisać się na kolejny po jego zakończeniu.'}
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def enroll_me(request):
@@ -414,18 +507,9 @@ def enroll_me(request):
     if request.data.get('terms_accepted') is not True:
         return Response({'terms_accepted': TERMS_REQUIRED_MSG}, status=status.HTTP_400_BAD_REQUEST)
 
-    today = timezone.now().date()
-    active = Enrollment.objects.filter(user=request.user, is_deleted=False).filter(
-        Q(course__course_type='kpp',    course__end_date__isnull=True)
-        | Q(course__course_type='kpp',    course__end_date__gt=today)
-        | Q(course__course_type='recert', course__exam_date__isnull=True)
-        | Q(course__course_type='recert', course__exam_date__gt=today)
-    ).select_related('course').first()
+    active = _active_enrollment(request.user)
     if active:
-        return Response(
-            {'course': f'Masz już aktywny zapis na kurs „{active.course.name}". Możesz zapisać się na kolejny po jego zakończeniu.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return Response(_active_enrollment_error(active), status=status.HTTP_400_BAD_REQUEST)
 
     fields = ['first_name', 'last_name', 'pesel', 'birth_date', 'email',
               'phone', 'zip_code', 'city', 'street', 'house_number', 'apartment_number', 'photo_consent']
@@ -443,6 +527,9 @@ def enroll_me(request):
         missing = {f: 'To pole jest wymagane.' for f in required if not data.get(f)}
         if missing:
             return Response(missing, status=status.HTTP_400_BAD_REQUEST)
+        errors = _personal_data_errors(data)
+        if errors:
+            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
     else:
         previous = (
             Enrollment.objects
@@ -481,7 +568,15 @@ def enroll_me(request):
             company = {f: '' for f in COMPANY_FIELDS} | {'invoice_company': False}
         data.update(company)
 
-    enrollment = Enrollment.objects.create(user=request.user, course=course, **data)
+    with transaction.atomic():
+        # Blokada konta: podwójne kliknięcie „Zapisz się” czeka tu na pierwszy zapis i drugi raz nie przejdzie
+        User.objects.select_for_update().get(pk=request.user.pk)
+        active = _active_enrollment(request.user)
+        if active:
+            return Response(_active_enrollment_error(active), status=status.HTTP_400_BAD_REQUEST)
+        if _lock_course_with_spot(course.pk) is None:
+            return Response({'course': FULL_MSG}, status=status.HTTP_400_BAD_REQUEST)
+        enrollment = Enrollment.objects.create(user=request.user, course=course, **data)
     issue_proforma_on_commit(enrollment)
     return Response({'id': enrollment.id, 'payment_url': payment_link(enrollment)}, status=status.HTTP_201_CREATED)
 
@@ -529,6 +624,7 @@ def restore_enrollment(request, pk):
     enrollment.deleted_at = None
     enrollment.deletion_reason = ''
     enrollment.save()
+    audit.info('%s przywrócił zapis %s', _who(request), pk)
     return Response(EnrollmentSerializer(enrollment).data)
 
 
@@ -704,6 +800,7 @@ def enrollment_mark_paid(request, pk):
         return Response({'detail': 'Nieznany sposób płatności.'}, status=status.HTTP_400_BAD_REQUEST)
     enrollment = get_object_or_404(Enrollment, pk=pk, is_deleted=False, course__isnull=False)
     invoice = mark_paid_and_invoice(enrollment, method)
+    audit.info('%s oznaczył zapis %s jako opłacony (%s)', _who(request), pk, method)
     return Response(_invoice_dict(invoice))
 
 
@@ -715,6 +812,7 @@ def payment_mark_refunded(request, pk):
     if not mark_refunded(payment):
         return Response({'detail': 'Tę wpłatę można oznaczyć jako zwróconą tylko, gdy jest nadpłatą.'},
                         status=status.HTTP_400_BAD_REQUEST)
+    audit.info('%s oznaczył wpłatę %s jako zwróconą', _who(request), pk)
     return Response({'ok': True})
 
 

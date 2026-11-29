@@ -20,15 +20,22 @@ adminAxios.interceptors.response.use(
     original._retry = true
 
     if (!refreshing) {
+      const used = localStorage.getItem('refresh_token')
       refreshing = axios
-        .post('/api/auth/token/refresh/', {
-          refresh: localStorage.getItem('refresh_token'),
-        })
+        .post('/api/auth/token/refresh/', { refresh: used })
         .then(r => {
           localStorage.setItem('access_token', r.data.access)
+          // Serwer rotuje refresh token — stary jest już unieważniony
+          if (r.data.refresh) localStorage.setItem('refresh_token', r.data.refresh)
           return r.data.access
         })
-        .catch(() => {
+        .catch(async () => {
+          // Inna karta odświeżyła ten sam token (stary trafił na czarną listę) — czekamy chwilę na jej nowy token
+          for (let i = 0; i < 10; i++) {
+            const current = localStorage.getItem('refresh_token')
+            if (current && current !== used) return localStorage.getItem('access_token')
+            await new Promise(resolve => setTimeout(resolve, 200))
+          }
           localStorage.removeItem('access_token')
           localStorage.removeItem('refresh_token')
           window.location.href = window.location.pathname.startsWith('/prowadzacy') ? '/prowadzacy' : '/panel-42'

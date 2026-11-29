@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.db.models import Q
+from django.utils import timezone
+from datetime import timedelta
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -10,7 +12,8 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .models import ActivationToken, PasswordResetToken
 from .emails import send_activation_email, send_password_reset_email
-from config.throttles import AuthRateThrottle, PasswordResetRateThrottle
+from .security import password_errors, revoke_user_tokens
+from config.throttles import AuthRateThrottle, PasswordResetRateThrottle, SetPasswordRateThrottle
 
 
 class ParticipantTokenSerializer(TokenObtainPairSerializer):
@@ -46,36 +49,62 @@ class MeView(APIView):
 
 
 class ActivateAccountView(APIView):
+    """GET aktywuje konto. Po ponownym wysłaniu linku konto nie ma hasła (send_new_activation_email) —
+    wtedy GET zwraca needs_password, a aktywacja następuje dopiero przez POST z nowym hasłem."""
     permission_classes = [AllowAny]
+    throttle_classes   = [SetPasswordRateThrottle]
 
-    def get(self, request, token):
+    def get_throttles(self):
+        # Samo otwarcie linku nie zużywa limitu — tylko ustawienie hasła
+        return super().get_throttles() if self.request.method == 'POST' else []
+
+    def _activation(self, token):
+        """(activation, None) albo (None, odpowiedź z błędem / informacją)."""
         try:
             activation = ActivationToken.objects.select_related('user').get(token=token)
         except ActivationToken.DoesNotExist:
-            return Response(
+            return None, Response(
                 {'error': 'Nieprawidłowy link aktywacyjny.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
-
-        user = activation.user
-
         # Ponowne kliknięcie / skaner poczty / podwójny request – konto już aktywne
-        if user.is_active:
-            return Response({'message': 'Konto jest już aktywne. Możesz się zalogować.'})
-
+        if activation.user.is_active:
+            return None, Response({'message': 'Konto jest już aktywne. Możesz się zalogować.'})
         if not activation.is_valid:
-            return Response(
+            return None, Response(
                 {'error': 'Link aktywacyjny wygasł lub został już użyty.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        return activation, None
 
+    def _activate(self, activation):
+        user = activation.user
         user.is_active = True
-        user.save(update_fields=['is_active'])
-
+        user.save(update_fields=['is_active', 'password'])
         activation.is_used = True
         activation.save(update_fields=['is_used'])
-
         return Response({'message': 'Konto zostało aktywowane. Możesz się teraz zalogować.'})
+
+    def get(self, request, token):
+        activation, response = self._activation(token)
+        if response:
+            return response
+        if not activation.user.has_usable_password():
+            return Response({'needs_password': True})
+        return self._activate(activation)
+
+    def post(self, request, token):
+        activation, response = self._activation(token)
+        if response:
+            return response
+        user = activation.user
+        password = request.data.get('password', '')
+        errors = password_errors(password, user)
+        if errors:
+            return Response({'password': ' '.join(errors)}, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(password)
+        revoke_user_tokens(user)
+        return self._activate(activation)
 
 
 class ResendActivationView(APIView):
@@ -102,9 +131,21 @@ def _frontend_url():
 
 
 def new_activation_link(user):
-    """Unieważnia poprzednie tokeny aktywacyjne i zwraca nowy link (ważny 72 h)."""
-    ActivationToken.objects.filter(user=user, is_used=False).update(is_used=True)
-    token = ActivationToken.objects.create(user=user)
+    """Nowy link aktywacyjny (ważny 72 h) dla nieaktywnego konta; poprzednie tokeny przestają działać.
+
+    Konto mógł założyć ktoś inny na cudzy adres (z własnym hasłem). Nowy link trafia do właściciela skrzynki,
+    który przy aktywacji ustawia własne hasło — hasło z zapisu przestaje działać."""
+    user.set_unusable_password()
+    user.save(update_fields=['password'])
+    revoke_user_tokens(user)
+    # Wciąż ważny link (ponad dobę do wygaśnięcia) wysyłamy jeszcze raz — inaczej każdy, kto zna adres e-mail,
+    # mógłby anonimowym „Wyślij ponownie” unieważniać link, który właściciel właśnie dostał
+    token = (ActivationToken.objects
+             .filter(user=user, is_used=False, expires_at__gt=timezone.now() + timedelta(days=1))
+             .order_by('-created_at').first())
+    if not token:
+        ActivationToken.objects.filter(user=user, is_used=False).update(is_used=True)
+        token = ActivationToken.objects.create(user=user)
     return f'{_frontend_url()}/aktywuj/{token.token}'
 
 
@@ -164,15 +205,10 @@ class PasswordResetRequestView(APIView):
 
 class PasswordResetConfirmView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes   = [PasswordResetRateThrottle]
+    throttle_classes   = [SetPasswordRateThrottle]
 
     def post(self, request, token):
         password = request.data.get('password', '')
-        if len(password) < 8:
-            return Response(
-                {'password': 'Hasło musi mieć min. 8 znaków.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
 
         try:
             reset = PasswordResetToken.objects.select_related('user').get(token=token)
@@ -189,8 +225,13 @@ class PasswordResetConfirmView(APIView):
             )
 
         user = reset.user
+        errors = password_errors(password, user)
+        if errors:
+            return Response({'password': ' '.join(errors)}, status=status.HTTP_400_BAD_REQUEST)
         user.set_password(password)
         user.save(update_fields=['password'])
+        # Stare sesje (np. ukradziony token) przestają działać
+        revoke_user_tokens(user)
 
         reset.is_used = True
         reset.save(update_fields=['is_used'])

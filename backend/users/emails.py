@@ -27,10 +27,15 @@ def _logo_transparent_bytes():
 
 
 def _html(first_name, activation_link, course_info, resend):
+    # Imię i dane kursu pochodzą z publicznego formularza — bez escapowania dałoby się wstawić do maila HTML (phishing)
+    first_name = html_lib.escape(first_name or '')
+    activation_link = html_lib.escape(activation_link)
+    course_info = {html_lib.escape(str(k)): html_lib.escape(str(v)) for k, v in (course_info or {}).items()}
     subtext = (
         'Twoje zgłoszenie zostało przyjęte. Aktywuj konto, aby uzyskać dostęp do platformy.'
         if not resend else
-        'Na prośbę wysłaliśmy nowy link aktywacyjny. Poprzedni link został unieważniony.'
+        'Na prośbę wysłaliśmy link aktywacyjny. '
+        'Przy aktywacji ustawisz hasło do konta.'
     )
 
     # --- blok z danymi kursu ---
@@ -190,7 +195,8 @@ def _plain(first_name, activation_link, course_info, resend):
     if not resend:
         lines.append('Twoje zgłoszenie na kurs zostało przyjęte!\n')
     else:
-        lines.append('Wysyłamy ponownie link aktywacyjny dla Twojego konta w Mc Med.\n')
+        lines.append('Wysyłamy ponownie link aktywacyjny dla Twojego konta w Mc Med. '
+                     'Przy aktywacji ustawisz hasło do konta.\n')
     if course_info:
         for k, v in course_info.items():
             lines.append(f'{k}: {v}')
@@ -218,6 +224,7 @@ def _html_course_email(first_name, subject, body, course_info, button=None, info
     body_html  = html_lib.escape(body).replace('\n', '<br>')
 
     rows = ''
+    course_info = {html_lib.escape(str(k)): html_lib.escape(str(v)) for k, v in (course_info or {}).items()}
     if course_info:
         rows = ''.join(
             f'''<tr>
@@ -395,6 +402,8 @@ def _html_password_reset(first_name, reset_link, *, heading='Resetowanie has&#32
                          intro='Otrzymali&#347;my pro&#347;b&#281; o zmian&#281; has&#322;a do Twojego konta w Mc Med.',
                          expiry='2&nbsp;godzinach', button='Ustaw nowe has&#322;o',
                          note='Je&#347;li to nie Ty prosi&#322;e&#347;/a&#347; o zmian&#281; has&#322;a &#8212; zignoruj t&#281; wiadomo&#347;&#263;. Twoje has&#322;o nie zosta&#322;o zmienione.'):
+    first_name = html_lib.escape(first_name or '')
+    reset_link = html_lib.escape(reset_link)
     logo_img = (
         '<img src="cid:mcmed_logo" alt="Mc Med" width="99" height="110"'
         ' style="display:block;width:99px;height:110px;">'

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, NavLink, Navigate, useNavigate } from 'react-router-dom'
 import NotFound from '../pages/NotFound'
 import { fetchMe } from '../api/instructor'
+import { logout } from '../api/session'
 
 const NAV = [
   { to: '/admin/courses',      label: 'Kursy',            icon: '📋' },
@@ -23,8 +24,7 @@ export default function AdminLayout() {
   }, [isAuthenticated])
 
   function handleLogout() {
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
+    logout()
     navigate('/panel-42')
   }
 

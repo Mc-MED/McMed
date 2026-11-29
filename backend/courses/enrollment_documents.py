@@ -136,7 +136,7 @@ def statement_response(enrollment):
         response['Content-Disposition'] = 'attachment; filename="oswiadczenie.pdf"'
         return response
     tpl = DocxTemplate(tpl_path)
-    tpl.render(ctx)
+    tpl.render(ctx, autoescape=True)
     buf = BytesIO()
     tpl.save(buf)
     response = HttpResponse(

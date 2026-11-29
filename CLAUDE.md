@@ -91,6 +91,7 @@ McMed/
 | `/admin/reminders` | Reminders.jsx – powiadomienia przypominające o recertyfikacji + test wysyłki | JWT |
 | `/admin/payments` | Payments.jsx – proformy, wpłaty, faktury wybranego kursu (`?kurs=id`) | JWT |
 | `/platnosc/:token` (+ `/status`, `/symulacja`) | participant/Payment.jsx – płatność online za kurs | Publiczny |
+| `/aktywuj/:token` | participant/ActivateAccount.jsx – aktywacja konta (po ponownym wysłaniu linku z ustawieniem hasła) | Publiczny |
 | `/reset-hasla/:token` | participant/ResetPassword.jsx (też ustawienie hasła z zaproszenia, `?panel=prowadzacy`) | Publiczny |
 | `/prowadzacy` | Login.jsx (logowanie prowadzącego) | Publiczny |
 | `/prowadzacy/kursy` | instructor/CourseList.jsx | JWT (prowadzący) |
@@ -146,9 +147,21 @@ McMed/
 | Metoda | URL | Opis |
 |---|---|---|
 | POST | `/api/auth/token/` | Pobierz JWT (username + password) |
-| POST | `/api/auth/token/refresh/` | Odśwież token |
+| POST | `/api/auth/token/refresh/` | Odśwież token (zwraca też nowy `refresh` — rotacja) |
+| POST | `/api/auth/token/blacklist/` | Wylogowanie: `refresh` na czarną listę |
 
-Token przechowywany w `localStorage` jako `access_token` i `refresh_token`.
+Token przechowywany w `localStorage` jako `access_token` i `refresh_token` (uczestnik: `participant_…`). Odświeżenie zwraca nowy refresh token, a stary trafia na czarną listę (`token_blacklist`) — frontend zapisuje oba (`adminAxios`, `participantAxios`). Wylogowanie: `logout()` z `api/session.js`. Wygasłe tokeny czyści `flushexpiredtokens` przy starcie kontenera (`entrypoint.sh`).
+
+## Bezpieczeństwo (audyt OWASP 2026-11)
+- Limity zapytań per IP: `NUM_PROXIES` (env, domyślnie 1) — klient rozpoznawany po adresie dopisanym przez proxy, nie po całym `X-Forwarded-For`. Liczniki w `DatabaseCache` (tabela `django_cache` tworzona migracją `users.0003_cache_table`). Publiczny zapis: limit `enroll` 20/h liczony tylko z udanych zapisów (`record_success`) + ukryte pole-pułapka `website`; miejsce sprawdzane pod blokadą kursu (`_lock_course_with_spot`).
+- Hasła: `users/security.py` → `password_errors` (walidatory `AUTH_PASSWORD_VALIDATORS`) przy zapisie, resecie i aktywacji. Reset hasła i ustawienie hasła przy aktywacji unieważniają refresh tokeny (`revoke_user_tokens`).
+- Konto założone na cudzy adres: każdy nowy link aktywacyjny (`new_activation_link` — „Wyślij ponownie”, link z panelu admina, komenda `resend_activation`) kasuje hasło (wciąż ważny link jest wysyłany ponownie, nie unieważniany) — `GET /api/users/activate/<token>/` zwraca `needs_password`, aktywacja przez `POST` z hasłem (`ActivateAccount.jsx`). Ustawianie hasła (aktywacja, reset, zaproszenie) ma osobny limit `set_password` 20/h. Zaproszenie prowadzącego kasuje hasło nieaktywnego konta.
+- Maile HTML escapują imię i dane kursu. Dokumenty: `docxtpl` z `autoescape=True`, xlsx przez `_set_cell` (tekst zaczynający się od `=` nie staje się formułą).
+- Panel Django pod `DJANGO_ADMIN_URL` (env), logowanie blokowane na 15 min po 5 nieudanych próbach z IP.
+- CSP i `X-Frame-Options` dla SPA (`config/security_headers.py`, też dla `index.html` z WhiteNoise). Nowe zewnętrzne źródło (skrypt, font, API) trzeba dopisać do `CSP`.
+- CORS: `CORS_ALLOWED_ORIGINS` (env), domyślnie mcmed.pl + localhost:3000 — landing pobiera listę kursów z app.mcmed.pl.
+- Logi na stdout: `security` (nieudane logowania, honeypot), `audit` (kto oznaczył wpłatę, zmienił oceny, usunął / przywrócił zapis, zaprosił prowadzącego).
+- Zależności: `requirements.txt` z dokładnymi wersjami (sprawdzane `pip-audit`), frontend `npm audit` = 0. `xlsx` z CDN SheetJS (wersja z npm jest porzucona).
 
 Linki w mailach (zaproszenie prowadzącego, reset hasła) budowane są z `FRONTEND_URL` w `backend/.env` — w dev `http://localhost:3000` (Vite). Django na porcie 8000 serwuje SPA tylko z `backend/frontend_build/` (build produkcyjny); bez niego zwraca 404.
 

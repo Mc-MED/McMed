@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     # Third party
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     # Local
     'courses',
@@ -85,6 +86,8 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 WHITENOISE_ROOT = BASE_DIR / 'frontend_build'
 WHITENOISE_INDEX_FILE = True
+# CSP także dla index.html serwowanego przez WhiteNoise pod adresem /
+from config.security_headers import whitenoise_headers as WHITENOISE_ADD_HEADERS_FUNCTION  # noqa: E402
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = config('MEDIA_ROOT', default=str(BASE_DIR / 'media'))
@@ -110,7 +113,24 @@ REST_FRAMEWORK = {
         'user':           '2000/day',
         'auth':           '5/minute',
         'password_reset': '3/hour',
+        'set_password':   '20/hour',
+        'enroll':         '20/hour',
     },
+    # Liczba zaufanych proxy przed gunicornem (Northflank / nginx). Klient jest rozpoznawany po adresie dopisanym
+    # przez nasze proxy, a nie po całym nagłówku X-Forwarded-For — ten ustawia sam klient, więc pozwalał omijać limity.
+    'NUM_PROXIES': config('NUM_PROXIES', default=1, cast=int),
+}
+
+# Liczniki limitów (throttling) wspólne dla workerów i odporne na restart — tabela tworzona w entrypoint.sh
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'django_cache',
+        # Domyślne 300 wpisów to za mało: każde IP to osobny licznik, a po przekroczeniu limitu Django kasuje
+        # trzecią część kluczy — w tym liczniki limitów i blokady logowania. Za dużo też źle: każdy zapis do cache
+        # liczy wiersze tabeli (COUNT), a wygasłe wpisy znikają dopiero przy przekroczeniu limitu.
+        'OPTIONS': {'MAX_ENTRIES': 20_000},
+    }
 }
 
 # ─── JWT ─────────────────────────────────────────────────────────────
@@ -118,10 +138,17 @@ from datetime import timedelta
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME':  timedelta(minutes=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    # Każde odświeżenie daje nowy refresh token, a stary trafia na czarną listę (wylogowanie, reset hasła)
+    'ROTATE_REFRESH_TOKENS':    True,
+    'BLACKLIST_AFTER_ROTATION': True,
 }
 
 # ─── CORS ────────────────────────────────────────────────────────────
-CORS_ALLOW_ALL_ORIGINS = True
+# API wołają: SPA z tej samej domeny (app.mcmed.pl) i landing (mcmed.pl — lista kursów), lokalnie Vite
+CORS_ALLOWED_ORIGINS = [o.strip() for o in config(
+    'CORS_ALLOWED_ORIGINS',
+    default='https://mcmed.pl,https://www.mcmed.pl,http://localhost:3000,http://127.0.0.1:3000',
+).split(',') if o.strip()]
 
 # ─── Email ───────────────────────────────────────────────────────────
 EMAIL_BACKEND = config(
@@ -168,6 +195,30 @@ P24_API_KEY     = config('P24_API_KEY', default='')
 FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:3000')
 # Publiczny adres backendu – Przelewy24 wysyła tu powiadomienie o płatności
 BACKEND_URL = config('BACKEND_URL', default='http://localhost:8000')
+
+# ─── Panel Django admin ──────────────────────────────────────────────
+DJANGO_ADMIN_URL = config('DJANGO_ADMIN_URL', default='django-admin/').strip('/') + '/'
+# Nieudane logowania do panelu Django z jednego IP, po których logowanie jest blokowane na 15 min
+ADMIN_LOGIN_MAX_FAILURES = 5
+
+# ─── Logi (stdout → logi Northflanka) ────────────────────────────────
+# security — nieudane logowania, blokady; audit — kto zmienił płatności, oceny, zapisy
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'plain': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'plain'},
+    },
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        'security': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'audit':    {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'django':   {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+    },
+}
 
 # ─── Security headers ────────────────────────────────────────────────
 SECURE_CONTENT_TYPE_NOSNIFF = True

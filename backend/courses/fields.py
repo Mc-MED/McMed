@@ -1,6 +1,10 @@
 from django.db import models
 from django.conf import settings
+import logging
+
 from cryptography.fernet import Fernet, InvalidToken
+
+logger = logging.getLogger('security')
 
 
 def _fernet():
@@ -22,7 +26,11 @@ class EncryptedCharField(models.TextField):
             return value
         try:
             return _fernet().decrypt(value.encode()).decode()
-        except (InvalidToken, Exception):
+        except (InvalidToken, ValueError):
+            # Stare wartości zapisane przed włączeniem szyfrowania są zwracane bez zmian. Zaszyfrowana wartość,
+            # której nie da się odczytać (zły / brak FIELD_ENCRYPTION_KEY), to błąd konfiguracji — do logu.
+            if value.startswith('gAAAAA'):
+                logger.error('Nie można odszyfrować pola %s — sprawdź FIELD_ENCRYPTION_KEY', self.name)
             return value
 
     def get_prep_value(self, value):

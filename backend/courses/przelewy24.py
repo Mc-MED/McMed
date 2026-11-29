@@ -3,6 +3,7 @@
 P24_MODE: fake (lokalna symulacja, bez połączenia z P24), sandbox, production.
 """
 import hashlib
+import hmac
 import json
 
 import requests
@@ -85,7 +86,7 @@ def notification_valid(n):
         })
     except (KeyError, TypeError, ValueError):
         return False
-    return expected == n.get('sign')
+    return hmac.compare_digest(expected, str(n.get('sign') or ''))
 
 
 def verify(payment, order_id):

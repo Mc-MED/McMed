@@ -92,7 +92,7 @@ def _render_pdf(tpl_path, context, stamps=None, cache=True):
             return f.read()
 
     tpl = DocxTemplate(tpl_path)
-    tpl.render(context)
+    tpl.render(context, autoescape=True)
     add_stamps(tpl.docx, stamps)
     with tempfile.TemporaryDirectory() as tmpdir:
         docx_path = os.path.join(tmpdir, 'dokument.docx')
@@ -219,6 +219,17 @@ def _build_context(course):
     }
 
 
+def _set_cell(cell, value):
+    """Wpisuje wartość do komórki; tekst zawsze jako tekst.
+
+    openpyxl traktuje napis zaczynający się od „=” jako formułę — nazwisko „=HYPERLINK(…)” z formularza
+    zapisu stałoby się formułą wykonywaną w Excelu admina (formula injection).
+    """
+    cell.value = value
+    if isinstance(value, str) and value.startswith('='):
+        cell.data_type = 's'
+
+
 def _xlsx_replace(ws, context):
     """Podmienia {{klucz}} i {{course_days.N}} / {{instructors.N.pole}} w każdej komórce."""
     for row in ws.iter_rows():
@@ -237,8 +248,8 @@ def _xlsx_replace(ws, context):
                         for field in ('full_name', 'name_only', 'title', 'profession'):
                             val = val.replace(f'{{{{{key}.{i}.{field}}}}}', inst.get(field, ''))
                 elif not isinstance(replacement, (list, dict)):
-                    val = re.sub(r'\{\{\s*' + re.escape(key) + r'\s*\}\}', str(replacement), val)
-            cell.value = val
+                    val = re.sub(r'\{\{\s*' + re.escape(key) + r'\s*\}\}', lambda _m, r=str(replacement): r, val)
+            _set_cell(cell, val)
 
 
 def _recert_row_ctx(enr, lp, course):
@@ -331,8 +342,8 @@ def _xlsx_fill_enrollment_rows(ws, enrollments, course, ctx, row_ctx=_recert_row
             val = cell.value
             for key, replacement in ctx.items():
                 if not isinstance(replacement, (list, dict)):
-                    val = re.sub(r'\{\{\s*' + re.escape(key) + r'\s*\}\}', str(replacement), val)
-            cell.value = val
+                    val = re.sub(r'\{\{\s*' + re.escape(key) + r'\s*\}\}', lambda _m, r=str(replacement): r, val)
+            _set_cell(cell, val)
 
     if tpl_row_idx is None:
         return
@@ -377,7 +388,7 @@ def _xlsx_fill_enrollment_rows(ws, enrollments, course, ctx, row_ctx=_recert_row
                 else:
                     for key, replacement in values.items():
                         val = val.replace(f'{{{{{key}}}}}', str(replacement))
-            cell.value = val
+            _set_cell(cell, val)
 
 
 def _xlsx_fill_obsluga_egzaminu_rec(wb, enrollments, course, ctx):
@@ -404,11 +415,11 @@ def _xlsx_fill_obsluga_egzaminu_rec(wb, enrollments, course, ctx):
     for i, enr in enumerate(enrollments, 1):
         r = 2 + i
         ws_dane.cell(row=r, column=1).value = str(i).zfill(2)
-        ws_dane.cell(row=r, column=2).value = enr.last_name or ''
-        ws_dane.cell(row=r, column=3).value = enr.first_name or ''
-        ws_dane.cell(row=r, column=4).value = enr.phone or ''
-        ws_dane.cell(row=r, column=8).value = enr.pesel or ''
-        ws_dane.cell(row=r, column=9).value = enr.cert_number or ''
+        _set_cell(ws_dane.cell(row=r, column=2), enr.last_name or '')
+        _set_cell(ws_dane.cell(row=r, column=3), enr.first_name or '')
+        _set_cell(ws_dane.cell(row=r, column=4), enr.phone or '')
+        _set_cell(ws_dane.cell(row=r, column=8), enr.pesel or '')
+        _set_cell(ws_dane.cell(row=r, column=9), enr.cert_number or '')
         ws_dane.cell(row=r, column=10).value = (
             enr.cert_date.strftime('%d.%m.%Y') if enr.cert_date else ''
         )
@@ -559,7 +570,7 @@ def download_zaliczenia_zip(request, course_id, doc_name):
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
         for enrollment in enrollments:
             tpl = DocxTemplate(tpl_path)
-            tpl.render(_build_zaliczenia_enrollment_context(enrollment))
+            tpl.render(_build_zaliczenia_enrollment_context(enrollment), autoescape=True)
             doc_buf = BytesIO()
             tpl.save(doc_buf)
             safe = f'{enrollment.last_name}_{enrollment.first_name}'.replace(' ', '_')
@@ -588,7 +599,7 @@ def download_document(request, course_id, doc_name):
         return Response({'detail': 'Brak pliku szablonu.'}, status=404)
 
     tpl = DocxTemplate(tpl_path)
-    tpl.render(_build_context(course))
+    tpl.render(_build_context(course), autoescape=True)
 
     buf = BytesIO()
     tpl.save(buf)
@@ -692,7 +703,7 @@ def download_certificate(request, enrollment_id, doc_name):
         return Response({'detail': 'Brak pliku szablonu certyfikatu.'}, status=404)
 
     tpl = DocxTemplate(tpl_path)
-    tpl.render(_build_certificate_context(enrollment))
+    tpl.render(_build_certificate_context(enrollment), autoescape=True)
     add_stamps(tpl.docx, course_stamps(enrollment.course))
 
     buf = BytesIO()
@@ -847,7 +858,7 @@ def download_certificates_zip(request, course_id):
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
         for enrollment in enrollments:
             tpl = DocxTemplate(tpl_path)
-            tpl.render(_build_certificate_context(enrollment))
+            tpl.render(_build_certificate_context(enrollment), autoescape=True)
             add_stamps(tpl.docx, stamps)
             doc_buf = BytesIO()
             tpl.save(doc_buf)
