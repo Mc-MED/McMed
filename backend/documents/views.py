@@ -75,6 +75,10 @@ def _docx_to_pdf(docx_path, outdir, timeout=60):
     return proc.returncode == 0 and os.path.exists(pdf_path)
 
 
+# Zmiana sposobu renderowania (np. czcionki w obrazie Dockera) → podbij, żeby nie wydawać starych PDF-ów z pdf_cache
+PDF_RENDER_VERSION = 2
+
+
 def _render_pdf(tpl_path, context, stamps=None, cache=True):
     """Wypełniony szablon jako PDF (bajty) albo None.
 
@@ -82,7 +86,7 @@ def _render_pdf(tpl_path, context, stamps=None, cache=True):
     z tymi samymi danymi nie uruchamia LibreOffice. Zmiana danych lub szablonu → nowy klucz.
     """
     stat = os.stat(tpl_path)
-    key_src = json.dumps([str(tpl_path), stat.st_mtime_ns, stat.st_size, context, stamps_cache_key(stamps or [])],
+    key_src = json.dumps([PDF_RENDER_VERSION, str(tpl_path), stat.st_mtime_ns, stat.st_size, context, stamps_cache_key(stamps or [])],
                          sort_keys=True, default=str)
     key = hashlib.sha256(key_src.encode()).hexdigest()
     cache_dir = os.path.join(settings.BASE_DIR, 'pdf_cache')
