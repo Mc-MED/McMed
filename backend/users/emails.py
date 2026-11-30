@@ -1,4 +1,5 @@
 import html as html_lib
+import logging
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -7,6 +8,16 @@ from email.mime.image import MIMEImage
 from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
 from PIL import Image
+
+mail_log = logging.getLogger('security')
+
+
+def _send(msg):
+    """Błąd wysyłki (SMTP) nie przerywa żądania, ale trafia do logów — wcześniej znikał bez śladu."""
+    try:
+        msg.send()
+    except Exception:
+        mail_log.exception('Nie udało się wysłać maila „%s” do %s', msg.subject, ', '.join(msg.to))
 
 LOGO_PATH = Path(__file__).parent / 'logo.png'
 
@@ -504,7 +515,7 @@ def send_password_reset_email(*, to_email, first_name, reset_link):
         logo.add_header('Content-ID', '<mcmed_logo>')
         logo.add_header('Content-Disposition', 'inline', filename='logo.png')
         msg.attach(logo)
-    msg.send(fail_silently=True)
+    _send(msg)
 
 
 def send_instructor_invite_email(*, to_email, first_name, set_password_link):
@@ -537,7 +548,7 @@ def send_instructor_invite_email(*, to_email, first_name, set_password_link):
         logo.add_header('Content-ID', '<mcmed_logo>')
         logo.add_header('Content-Disposition', 'inline', filename='logo.png')
         msg.attach(logo)
-    msg.send(fail_silently=True)
+    _send(msg)
 
 
 def send_activation_email(*, to_email, first_name, activation_link, course_info=None, resend=False):
@@ -571,4 +582,4 @@ def send_activation_email(*, to_email, first_name, activation_link, course_info=
         logo.add_header('Content-Disposition', 'inline', filename='logo.png')
         msg.attach(logo)
 
-    msg.send(fail_silently=True)
+    _send(msg)

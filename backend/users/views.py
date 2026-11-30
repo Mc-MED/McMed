@@ -12,7 +12,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .models import ActivationToken, PasswordResetToken
 from .emails import send_activation_email, send_password_reset_email
-from .security import password_errors, revoke_user_tokens
+from .security import password_errors, revoke_user_tokens, security_log
 from config.throttles import AuthRateThrottle, PasswordResetRateThrottle, SetPasswordRateThrottle
 
 
@@ -199,6 +199,15 @@ class PasswordResetRequestView(APIView):
                 first_name=user.first_name or email,
                 reset_link=new_reset_link(user),
             )
+            security_log.info('Reset hasła: wysłano link do %s', email)
+        else:
+            # Konto nigdy nieaktywowane — zamiast resetu link aktywacyjny (przy aktywacji ustawia się hasło)
+            inactive = User.objects.filter(email__iexact=email, is_active=False).order_by('-date_joined').first()
+            if inactive:
+                send_new_activation_email(inactive, email)
+                security_log.info('Reset hasła: konto nieaktywne, wysłano link aktywacyjny do %s', email)
+            else:
+                security_log.info('Reset hasła: brak konta dla %s', email)
 
         return Response({'message': 'Jeśli konto istnieje, link do resetowania hasła został wysłany.'})
 

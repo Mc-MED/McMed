@@ -15,7 +15,14 @@ export default function ForgotPassword() {
     setStatus('loading')
     try {
       await axios.post('/api/users/password-reset/', { email: email.trim().toLowerCase() })
-    } catch {}
+    } catch (err) {
+      if (err.response?.status === 429) {
+        // Nic nie zostało wysłane — nie pokazujemy „Sprawdź skrzynkę”
+        setError('Zbyt wiele prób. Spróbuj ponownie za godzinę. Sprawdź też, czy link nie trafił do folderu SPAM.')
+        setStatus('idle')
+        return
+      }
+    }
     setStatus('sent')
   }
 

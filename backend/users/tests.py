@@ -201,6 +201,12 @@ class AccountPreHijackingTests(TestCase):
         self.user.refresh_from_db()
         self.assertFalse(self.user.has_usable_password())
 
+    def test_forgot_password_on_inactive_account_sends_activation_link(self):
+        mail.outbox.clear()
+        self.assertEqual(self.client.post('/api/users/password-reset/', {'email': 'ofiara@example.com'}).status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('/aktywuj/', mail.outbox[0].body)
+
     def test_anonymous_resend_does_not_invalidate_fresh_link(self):
         self.client.post('/api/users/resend-activation/', {'email': 'ofiara@example.com'})
         first = ActivationToken.objects.get(user=self.user, is_used=False).token
