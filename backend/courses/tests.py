@@ -760,7 +760,7 @@ class InstructorStampTests(TestCase):
         self.chair.refresh_from_db()
         self.assertNotEqual(self.chair.stamp.name, self.chair.director_stamp.name)
         course = Course.objects.create(name='KPP', committee_chair='lek. Anna Nowak', entity_director='Anna Nowak')
-        paths = [p for _, _, p in course_stamps(course)]
+        paths = [s[2] for s in course_stamps(course)]
         self.assertEqual(paths, [self.chair.director_stamp.path, self.chair.stamp.path])
         self.assertEqual(self.client.get(url + '?kind=director')['Content-Type'], 'image/png')
         # bez pieczątki kierownika → zwykła
@@ -768,7 +768,7 @@ class InstructorStampTests(TestCase):
         self.assertFalse(res.data['has_director_stamp'])
         self.assertTrue(res.data['has_stamp'])
         self.chair.refresh_from_db()
-        self.assertEqual([p for _, _, p in course_stamps(course)], [self.chair.stamp.path] * 2)
+        self.assertEqual([s[2] for s in course_stamps(course)], [self.chair.stamp.path] * 2)
         enrollment = make_enrollment(course)
         doc = self.client.get(f'/api/documents/enrollments/{enrollment.id}/certyfikat/')
         self.assertEqual(Document(BytesIO(doc.content)).element.xml.count('name="Pieczatka'), 2)

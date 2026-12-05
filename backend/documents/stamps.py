@@ -18,14 +18,14 @@ MAX_SIDE = 1200          # px — wystarczy do druku pieczątki ~4 cm
 WHITE_THRESHOLD = 225    # jaśniejsze piksele (papier) → przezroczyste
 PDF_DPI = 300
 
-# (pole kursu, lewa krawędź pola od marginesu w cm, szerokość pola w cm). Treść strony ma 16 cm:
+# (pole kursu, lewa krawędź pola od marginesu w cm, szerokość pola w cm, przesunięcie w dół w cm). Treść strony ma 16 cm:
 # linia kierownika podmiotu 0–4,8 cm, napis „Przewodniczący komisji” na środku, linia członków komisji 7,6–16 cm.
 # Pieczątki członków komisji mogą wchodzić na prawy margines (2,5 cm).
 SLOTS = [
-    ('entity_director',  -0.3, 5.4),
-    ('committee_chair',   5.1, 4.6),
-    ('committee_member1', 9.7, 3.8),
-    ('committee_member2', 13.5, 4.0),
+    ('entity_director',  -0.3, 5.4, 0),
+    ('committee_chair',   5.1, 4.6, 3.0),
+    ('committee_member1', 9.7, 3.8, 0),
+    ('committee_member2', 13.5, 4.0, 0),
 ]
 BOX_HEIGHT = 2.4   # cm
 LINE_OFFSET = 0.3  # cm — dół pieczątki tuż nad kropkami linii podpisu
@@ -93,12 +93,12 @@ def _instructor_by_name(name, instructors):
 
 
 def course_stamps(course):
-    """[(lewa krawędź cm, szerokość cm, ścieżka do PNG)] dla osób kursu, które mają pieczątkę."""
+    """[(lewa krawędź cm, szerokość cm, ścieżka do PNG, przesunięcie w dół cm)] dla osób kursu, które mają pieczątkę."""
     if course is None:
         return []
     instructors = [i for i in Instructor.objects.exclude(stamp='', director_stamp='') if i.stamp or i.director_stamp]
     result = []
-    for field, left, width in SLOTS:
+    for field, left, width, down in SLOTS:
         inst = _instructor_by_name(getattr(course, field, ''), instructors)
         if inst is None:
             continue
@@ -106,13 +106,13 @@ def course_stamps(course):
         candidates = [inst.director_stamp, inst.stamp] if field == 'entity_director' else [inst.stamp]
         stamp = next((s for s in candidates if s and s.storage.exists(s.name)), None)
         if stamp:
-            result.append((left, width, stamp.path))
+            result.append((left, width, stamp.path, down))
     return result
 
 
 def stamps_cache_key(stamps):
     """Do klucza cache PDF-ów — nowa pieczątka ma nową nazwę pliku."""
-    return [path for _, _, path in stamps] + ([SLOTS, BOX_HEIGHT, LINE_OFFSET] if stamps else [])
+    return [path for _, _, path, _ in stamps] + ([SLOTS, BOX_HEIGHT, LINE_OFFSET] if stamps else [])
 
 
 def _signature_paragraph(document):
@@ -158,8 +158,8 @@ def add_stamps(document, stamps):
     paragraph = _signature_paragraph(document)
     if paragraph is None:
         return
-    for n, (left, box_w, path) in enumerate(stamps, start=1):
+    for n, (left, box_w, path, down) in enumerate(stamps, start=1):
         w, h = _fit(path, box_w, BOX_HEIGHT)
         x = left + (box_w - w) / 2
-        y = LINE_OFFSET - h
+        y = LINE_OFFSET - h + down
         _float_picture(paragraph, path, x, y, w, h, n)
