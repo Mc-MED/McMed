@@ -23,7 +23,7 @@ PDF_DPI = 300
 # Pieczątki członków komisji mogą wchodzić na prawy margines (2,5 cm).
 SLOTS = [
     ('entity_director',  -0.3, 5.4, 0),
-    ('committee_chair',   5.1, 4.6, 3.0),
+    ('committee_chair',   5.1, 4.6, 1.0),
     ('committee_member1', 9.7, 3.8, 0),
     ('committee_member2', 13.5, 4.0, 0),
 ]
