@@ -166,7 +166,7 @@ function EditEnrollmentModal({ enrollment, onClose, onSaved }) {
   )
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-4" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100">
           <h2 className="text-base font-bold text-gray-900">Edytuj dane uczestnika</h2>
@@ -175,7 +175,7 @@ function EditEnrollmentModal({ enrollment, onClose, onSaved }) {
         <form onSubmit={handleSubmit} className="px-6 py-5 space-y-5">
           <div>
             <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Dane osobowe</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {field('Imię', 'first_name')}
               {field('Nazwisko', 'last_name')}
               {enrollment.pesel
@@ -190,14 +190,14 @@ function EditEnrollmentModal({ enrollment, onClose, onSaved }) {
           </div>
           <div>
             <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Kontakt</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {field('Email', 'email', 'email')}
               {field('Telefon', 'phone', 'tel')}
             </div>
           </div>
           <div>
             <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Adres</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {field('Ulica', 'street')}
               <div className="grid grid-cols-2 gap-2">
                 {field('Nr domu', 'house_number')}
@@ -209,7 +209,7 @@ function EditEnrollmentModal({ enrollment, onClose, onSaved }) {
           </div>
           <div>
             <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Pozostałe</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-500 mb-1">Status płatności</label>
                 <select
@@ -381,7 +381,7 @@ function EnrolledTable({ courseFilter, onSoftDeleted, refreshKey }) {
             <p className="text-sm text-gray-600 mb-5">
               Usunąć uczestnika <span className="font-semibold">{deletionModal.last_name} {deletionModal.first_name}</span>? Trafi na listę usuniętych.
             </p>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <button onClick={() => handleSoftDelete(deletionModal.id, '')} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition-colors">Usuń</button>
               <button onClick={() => setDeletionModal(null)} className="text-gray-500 hover:text-gray-800 px-4 py-2.5 text-sm font-medium">Anuluj</button>
             </div>
@@ -389,7 +389,7 @@ function EnrolledTable({ courseFilter, onSoftDeleted, refreshKey }) {
         </div>
       )}
     <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full min-w-max lg:min-w-0 text-sm">
         <thead>
           <tr className="border-b border-gray-100 bg-gray-50 text-left">
             <th className="px-5 py-3.5 font-semibold text-gray-600">Uczestnik</th>
@@ -593,7 +593,7 @@ function ReserveTable({ courses, onSoftDeleted, refreshKey }) {
           <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6" onClick={e => e.stopPropagation()}>
             <h2 className="text-base font-bold text-gray-900 mb-3">Usuń uczestnika</h2>
             <p className="text-sm text-gray-600 mb-5">Usunąć <span className="font-semibold">{deletionModal.last_name} {deletionModal.first_name}</span>? Trafi na listę usuniętych.</p>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <button onClick={() => handleSoftDelete(deletionModal.id, '')} className="bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition-colors">Usuń</button>
               <button onClick={() => setDeletionModal(null)} className="text-gray-500 hover:text-gray-800 px-4 py-2.5 text-sm font-medium">Anuluj</button>
             </div>
@@ -615,7 +615,7 @@ function ReserveTable({ courses, onSoftDeleted, refreshKey }) {
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-amber-200 overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-max lg:min-w-0 text-sm">
             <thead>
               <tr className="border-b border-amber-100 bg-amber-50 text-left">
                 <th className="px-5 py-3.5 font-semibold text-gray-600">Uczestnik</th>
@@ -793,7 +793,7 @@ function DeletedList({ refreshKey, onRestored }) {
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-red-200 overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-max lg:min-w-0 text-sm">
             <thead>
               <tr className="border-b border-red-100 bg-red-50 text-left">
                 <th className="px-5 py-3.5 font-semibold text-gray-600">Uczestnik</th>
@@ -891,10 +891,10 @@ export default function ParticipantList() {
   }
 
   return (
-    <div className="p-8 space-y-10">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-10">
       {/* Główna lista */}
       <div>
-        <div className="flex items-start justify-between mb-6">
+        <div className="flex flex-wrap items-start justify-between mb-6 gap-3">
           <h1 className="text-2xl font-extrabold text-gray-900">Uczestnicy</h1>
           <select
             value={courseFilter}

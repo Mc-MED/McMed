@@ -13,7 +13,7 @@ const LINKS = [
 
 export default function MaciusiLinks() {
   return (
-    <div className="p-8 max-w-2xl">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-2xl">
       <div className="mb-8">
         <h1 className="text-2xl font-extrabold text-gray-900 mb-1">Linki Maciusia</h1>
         <p className="text-gray-500 text-sm">Przydatne odnośniki do zewnętrznych usług.</p>
@@ -32,7 +32,7 @@ export default function MaciusiLinks() {
                   rel="noopener noreferrer"
                   className="block bg-white rounded-2xl border border-gray-200 px-5 py-4 shadow-sm hover:border-red-300 hover:shadow-md transition-all group"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="text-sm font-semibold text-gray-900 group-hover:text-red-600 transition-colors">{label}</span>
                     <span className="text-gray-400 group-hover:text-red-400 transition-colors text-sm">↗</span>
                   </div>

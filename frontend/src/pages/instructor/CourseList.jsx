@@ -40,8 +40,8 @@ export default function InstructorCourseList() {
   const past     = courses.filter(c =>  isPast(c))
 
   const CourseTable = ({ rows, muted = false }) => (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-      <table className="w-full text-sm">
+    <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+      <table className="w-full min-w-max lg:min-w-0 text-sm">
         <thead>
           <tr className="border-b border-gray-100 bg-gray-50 text-left">
             <th className="px-5 py-3.5 font-semibold text-gray-600">Kurs</th>
@@ -56,7 +56,7 @@ export default function InstructorCourseList() {
             <tr key={c.id} onClick={() => navigate(`/prowadzacy/kursy/${c.id}`)}
               className={`transition-colors cursor-pointer hover:bg-gray-50 ${muted ? 'opacity-60' : ''}`}>
               <td className="px-5 py-4 font-medium text-gray-900">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {c.course_number && (
                     <span className="shrink-0 text-xs font-bold text-gray-400 bg-gray-100 rounded px-1.5 py-0.5">
                       #{c.course_number}
@@ -85,7 +85,7 @@ export default function InstructorCourseList() {
   )
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <h1 className="text-2xl font-extrabold text-gray-900">Moje kursy</h1>
       <p className="text-sm text-gray-400 mt-0.5 mb-6">Kursy, które prowadzisz lub w których jesteś w komisji egzaminacyjnej</p>
 

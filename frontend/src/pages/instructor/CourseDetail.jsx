@@ -18,8 +18,8 @@ function ParticipantsTab({ courseId }) {
   if (!enrollments.length) return <p className="text-gray-400 text-sm mt-8">Brak uczestników na tym kursie.</p>
 
   return (
-    <div className="mt-6 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
-      <table className="w-full text-sm">
+    <div className="mt-6 bg-white rounded-2xl border border-gray-200 overflow-x-auto shadow-sm">
+      <table className="w-full min-w-max lg:min-w-0 text-sm">
         <thead>
           <tr className="border-b border-gray-100 bg-gray-50 text-left">
             <th className="px-5 py-3.5 font-semibold text-gray-600 w-12">Lp.</th>
@@ -62,11 +62,11 @@ export default function InstructorCourseDetail() {
       .finally(() => setLoading(false))
   }, [id])
 
-  if (loading) return <div className="p-8 text-gray-400 text-sm">Ładowanie…</div>
-  if (error)   return <div className="p-8 text-red-600 text-sm">{error}</div>
+  if (loading) return <div className="p-4 sm:p-6 lg:p-8 text-gray-400 text-sm">Ładowanie…</div>
+  if (error)   return <div className="p-4 sm:p-6 lg:p-8 text-red-600 text-sm">{error}</div>
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <button onClick={() => navigate('/prowadzacy/kursy')}
         className="text-sm text-gray-400 hover:text-red-600 transition-colors mb-6 block">
         ← Wróć do listy kursów
@@ -82,10 +82,10 @@ export default function InstructorCourseDetail() {
       </p>
 
       {/* Zakładki */}
-      <div className="flex gap-1 border-b border-gray-200 mt-6">
+      <div className="flex gap-1 border-b border-gray-200 mt-6 overflow-x-auto overflow-y-hidden -mx-4 px-4 sm:mx-0 sm:px-0">
         {[['uczestnicy', 'Uczestnicy'], ['egzamin', 'Egzamin']].map(([key, label]) => (
           <button key={key} onClick={() => setTab(key)}
-            className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+            className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-px ${
               tab === key ? 'border-red-600 text-red-600' : 'border-transparent text-gray-500 hover:text-gray-800'
             }`}>
             {label}

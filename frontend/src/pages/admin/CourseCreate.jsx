@@ -123,7 +123,7 @@ export default function CourseCreate() {
   }
 
   return (
-    <div className="p-8 max-w-3xl">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-3xl">
       <div className="mb-8">
         <button
           onClick={() => navigate('/admin/courses')}
@@ -141,7 +141,7 @@ export default function CourseCreate() {
 
         {/* ── Informacje ogólne ── */}
         <Section title="Informacje ogólne">
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="field-label">Nr kursu</label>
               <input type="text" name="course_number" value={form.course_number}
@@ -163,7 +163,7 @@ export default function CourseCreate() {
           </div>
           <Field label="Tytuł kursu" name="name" value={form.name}
             onChange={handleChange} error={errors.name} />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Adres kursu" name="city" value={form.city}
               onChange={handleChange} error={errors.city}
               placeholder="np. 30-001 Kraków, ul. Medyczna 5" />
@@ -179,7 +179,7 @@ export default function CourseCreate() {
           {!isRecert && (
             <div>
               <label className="field-label">Dni kursu * <span className="font-normal text-gray-400">(wybierz 6 dat)</span></label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {form.course_days.map((d, i) => (
                   <div key={i}>
                     <label className="text-xs text-gray-500 mb-1 block">Dzień {i + 1}</label>
@@ -195,7 +195,7 @@ export default function CourseCreate() {
               {errors.course_days && <p className="text-red-500 text-xs mt-1">{errors.course_days}</p>}
             </div>
           )}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field label="Data egzaminu" name="exam_date" value={form.exam_date}
               onChange={handleChange} error={errors.exam_date} type="date" />
             <Field label="Godzina egzaminu" name="exam_time" value={form.exam_time}

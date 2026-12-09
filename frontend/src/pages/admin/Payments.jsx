@@ -64,8 +64,8 @@ export default function Payments() {
   const overpaidCount = rows.filter(r => r.overpayments?.length).length
 
   return (
-    <div className="p-8">
-      <div className="flex items-start justify-between mb-6 gap-4">
+    <div className="p-4 sm:p-6 lg:p-8">
+      <div className="flex flex-wrap items-start justify-between mb-6 gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900">Płatności</h1>
           {data && (
@@ -93,7 +93,7 @@ export default function Payments() {
 
       {rows.length > 0 && (
         <div className="bg-white rounded-2xl border border-gray-200 overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-max lg:min-w-0 text-sm">
             <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-wide">
               <tr>
                 <th className="px-4 py-3 text-left">Lp.</th>

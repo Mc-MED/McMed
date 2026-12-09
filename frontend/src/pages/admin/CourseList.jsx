@@ -10,6 +10,15 @@ function formatDate(iso) {
 
 const isKpp = c => c.course_type === 'kpp'
 
+// Zakres dat kursu: KPP — od pierwszego do ostatniego dnia, recertyfikacja — dzień egzaminu
+function courseRange(c) {
+  if (c.course_type === 'recert') return [c.exam_date, c.exam_date]
+  return [c.start_date, c.end_date || c.start_date]
+}
+
+const sortKey = c => courseRange(c)[0] || ''
+
+
 function isPast(c) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -33,8 +42,10 @@ export default function CourseList() {
       .finally(() => setLoading(false))
   }, [])
 
-  const upcoming = courses.filter(c => !isPast(c))
-  const past     = courses.filter(c =>  isPast(c))
+  // Najpóźniejsza data na górze
+  const byDateDesc = (a, b) => sortKey(b).localeCompare(sortKey(a))
+  const upcoming = courses.filter(c => !isPast(c)).sort(byDateDesc)
+  const past     = courses.filter(c =>  isPast(c)).sort(byDateDesc)
 
   async function handleToggleConsent(e, course, field) {
     e.stopPropagation()
@@ -78,9 +89,70 @@ export default function CourseList() {
     )
   }
 
+  const spotsBadge = c => (
+    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${
+      c.is_full
+        ? 'bg-red-50 text-red-600'
+        : c.spots_left <= 3
+          ? 'bg-orange-50 text-orange-600'
+          : 'bg-green-50 text-green-700'
+    }`}>
+      {c.is_full ? 'Brak miejsc' : `${c.spots_left} / ${c.max_participants}`}
+    </span>
+  )
+
+  const courseDates = c => c.course_type === 'recert'
+    ? formatDate(c.exam_date)
+    : <>
+        {formatDate(c.start_date)}
+        {c.end_date && c.end_date !== c.start_date && ` – ${formatDate(c.end_date)}`}
+      </>
+
+  // Telefon: karty zamiast tabeli z 8 kolumnami
+  const CourseCards = ({ rows, muted }) => (
+    <div className="md:hidden space-y-3">
+      {rows.map(c => (
+        <div key={c.id} onClick={() => navigate(`/admin/courses/${c.id}`)}
+          className={`bg-white rounded-xl border border-gray-200 p-4 space-y-3 cursor-pointer active:bg-gray-50 ${muted ? 'opacity-60' : ''}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold text-gray-900 leading-snug">
+                {c.course_number && <span className="text-xs font-bold text-gray-400 mr-1.5">#{c.course_number}</span>}
+                {c.name}
+              </p>
+              <p className="text-sm text-gray-500 mt-0.5">{c.city || '—'} · {courseDates(c)}</p>
+            </div>
+            {spotsBadge(c)}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+              c.course_type === 'kpp' ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'
+            }`}>
+              {c.course_type === 'kpp' ? 'KPP' : 'Recertyfikacja'}
+            </span>
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+              c.is_active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'
+            }`}>
+              {c.is_active ? 'Aktywny' : 'Nieaktywny'}
+            </span>
+            <span className="ml-auto font-semibold text-gray-900">{c.price ? `${c.price} zł` : '—'}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5" onClick={ev => ev.stopPropagation()}>
+            <ConsentToggle course={c} field="consents_sent"     label="Wysłane" />
+            <ConsentToggle course={c} field="consents_received" label="Zgody"   />
+            <ConsentToggle course={c} field="room_booked"       label="Sala"    />
+            <ConsentToggle course={c} field="is_visible"        label="Widoczny" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+
   const CourseTable = ({ rows, muted = false }) => (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-      <table className="w-full text-sm">
+    <>
+    <CourseCards rows={rows} muted={muted} />
+    <div className="hidden md:block bg-white rounded-xl border border-gray-200 overflow-x-auto">
+      <table className="w-full min-w-max lg:min-w-0 text-sm">
         <thead>
           <tr className="border-b border-gray-100 bg-gray-50 text-left">
             <th className="px-5 py-3.5 font-semibold text-gray-600">Kurs</th>
@@ -98,7 +170,7 @@ export default function CourseList() {
             <tr key={c.id} onClick={() => navigate(`/admin/courses/${c.id}`)}
               className={`transition-colors cursor-pointer ${muted ? 'hover:bg-gray-50 opacity-60' : 'hover:bg-gray-50'}`}>
               <td className="px-5 py-4 font-medium text-gray-900 max-w-xs">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {c.course_number && (
                     <span className="shrink-0 text-xs font-bold text-gray-400 bg-gray-100 rounded px-1.5 py-0.5">
                       #{c.course_number}
@@ -124,18 +196,8 @@ export default function CourseList() {
                     </>
                 }
               </td>
-              <td className="px-5 py-4">
-                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                  c.is_full
-                    ? 'bg-red-50 text-red-600'
-                    : c.spots_left <= 3
-                      ? 'bg-orange-50 text-orange-600'
-                      : 'bg-green-50 text-green-700'
-                }`}>
-                  {c.is_full ? 'Brak miejsc' : `${c.spots_left} / ${c.max_participants}`}
-                </span>
-              </td>
-              <td className="px-5 py-4 font-semibold text-gray-900">
+              <td className="px-5 py-4">{spotsBadge(c)}</td>
+              <td className="px-5 py-4 font-semibold text-gray-900 whitespace-nowrap">
                 {c.price ? `${c.price} zł` : '—'}
               </td>
               <td className="px-5 py-4">
@@ -160,6 +222,7 @@ export default function CourseList() {
         </tbody>
       </table>
     </div>
+    </>
   )
 
   const renderGroup = (title, rows, emptyText, muted = false) => (
@@ -178,8 +241,8 @@ export default function CourseList() {
   )
 
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between mb-8">
+    <div className="p-4 sm:p-6 lg:p-8">
+      <div className="flex flex-wrap items-center justify-between mb-8 gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900 mb-1">Kursy</h1>
           <p className="text-gray-500 text-sm">
@@ -188,7 +251,7 @@ export default function CourseList() {
         </div>
         <Link
           to="/admin/courses/create"
-          className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors"
+          className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold whitespace-nowrap px-4 py-2.5 rounded-lg transition-colors"
         >
           + Utwórz kurs
         </Link>

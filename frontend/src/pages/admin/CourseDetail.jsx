@@ -118,7 +118,7 @@ function CourseForm({ initial, onSaved }) {
     <form onSubmit={handleSubmit} className="space-y-6 mt-6">
 
       <Section title="Informacje ogólne">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="field-label">Nr kursu</label>
             <input type="text" name="course_number" value={form.course_number || ''} onChange={handleChange} className="field-input" placeholder="np. 01, 14" />
@@ -128,7 +128,7 @@ function CourseForm({ initial, onSaved }) {
             <input type="date" name="created_at" value={form.created_at || ''} onChange={handleChange} className="field-input" />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="field-label">Typ kursu</label>
             <select name="course_type" value={form.course_type} onChange={handleChange} className="field-input">
@@ -152,7 +152,7 @@ function CourseForm({ initial, onSaved }) {
           </span>
         </label>
         <Field label="Tytuł kursu" name="name" value={form.name} onChange={handleChange} error={errors.name} />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Adres kursu" name="city" value={form.city} onChange={handleChange} error={errors.city} placeholder="np. 30-001 Kraków, ul. Medyczna 5" />
           <Field label="Liczba kursantów" name="max_participants" value={form.max_participants} onChange={handleChange} error={errors.max_participants} type="number" min="1" />
         </div>
@@ -163,7 +163,7 @@ function CourseForm({ initial, onSaved }) {
         {!isRecert && (
           <div>
             <label className="field-label">Dni kursu <span className="font-normal text-gray-400">(6 dat)</span></label>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {(form.course_days.length < 6
                 ? [...form.course_days, ...Array(6 - form.course_days.length).fill('')]
                 : form.course_days
@@ -178,7 +178,7 @@ function CourseForm({ initial, onSaved }) {
             {errors.course_days && <p className="text-red-500 text-xs mt-1">{errors.course_days}</p>}
           </div>
         )}
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Field label="Data egzaminu" name="exam_date" value={form.exam_date || ''} onChange={handleChange} type="date" required={false} />
           <Field label="Godzina egzaminu" name="exam_time" value={form.exam_time || ''} onChange={handleChange} type="time" step="60" required={false} />
           <Field label="Miejsce egzaminu (kod pocztowy, adres)" name="exam_location" value={form.exam_location} onChange={handleChange} required={false} placeholder="np. 30-001 Kraków, ul. Medyczna 5" />
@@ -353,7 +353,7 @@ function EnrollmentDocumentsEditor({ enrollment, onChange }) {
       {DOCUMENT_KINDS.map(({ kind, label }) => {
         const doc = docs[kind]
         return (
-          <div key={kind} className="flex items-center justify-between gap-3 text-sm">
+          <div key={kind} className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <div className="min-w-0">
               <span className="text-gray-700">{label}: </span>
               {doc ? (
@@ -437,7 +437,7 @@ function EditEnrollmentModal({ enrollment, courseType, onSave, onDocuments, onCl
           <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
         </div>
         <form onSubmit={submit} className="p-6 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="field-label">Imię <span className="text-red-500">*</span></label>
               <input name="first_name" value={form.first_name} onChange={set} className="field-input" required />
@@ -447,7 +447,7 @@ function EditEnrollmentModal({ enrollment, courseType, onSave, onDocuments, onCl
               <input name="last_name" value={form.last_name} onChange={set} className="field-input" required />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="field-label">PESEL {enrollment.pesel && <span className="text-red-500">*</span>}</label>
               {enrollment.pesel
@@ -460,7 +460,7 @@ function EditEnrollmentModal({ enrollment, courseType, onSave, onDocuments, onCl
               <input type="date" name="birth_date" value={form.birth_date || ''} onChange={set} className="field-input" required={!!enrollment.birth_date} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="field-label">E-mail</label>
               <input type="email" name="email" value={form.email} onChange={set} className="field-input" />
@@ -472,7 +472,7 @@ function EditEnrollmentModal({ enrollment, courseType, onSave, onDocuments, onCl
           </div>
           <div className="border-t border-gray-100 pt-4">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Adres</p>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div>
                 <label className="field-label">Kod pocztowy <span className="text-red-500">*</span></label>
                 <input name="zip_code" value={form.zip_code} onChange={set} className="field-input" required />
@@ -482,7 +482,7 @@ function EditEnrollmentModal({ enrollment, courseType, onSave, onDocuments, onCl
                 <input name="city" value={form.city} onChange={set} className="field-input" required />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3 mt-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
               <div>
                 <label className="field-label">Ulica <span className="text-red-500">*</span></label>
                 <input name="street" value={form.street} onChange={set} className="field-input" required />
@@ -500,7 +500,7 @@ function EditEnrollmentModal({ enrollment, courseType, onSave, onDocuments, onCl
           {courseType === 'recert' && (
             <div className="border-t border-gray-100 pt-4">
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Certyfikat (recertyfikacja)</p>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="field-label">Numer certyfikatu</label>
                   <input name="cert_number" value={form.cert_number} onChange={set} className="field-input" placeholder="np. KPP/2021/00123" />
@@ -518,7 +518,7 @@ function EditEnrollmentModal({ enrollment, courseType, onSave, onDocuments, onCl
               <input type="checkbox" name="photo_consent" checked={form.photo_consent} onChange={set} className="h-4 w-4 accent-red-600 rounded" />
               <span className="text-sm text-gray-700">Zgoda na zdjęcia</span>
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm text-gray-700">Płatność:</span>
               <select name="payment_status" value={form.payment_status} onChange={set} className="text-sm border border-gray-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-red-500">
                 <option value="none">Brak</option>
@@ -564,7 +564,7 @@ function TransferModal({ enrollment, courses, currentCourseId, onTransfer, onClo
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between mb-4 gap-3">
           <h2 className="text-base font-bold text-gray-900">Przenieś uczestnika</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
         </div>
@@ -586,7 +586,7 @@ function TransferModal({ enrollment, courses, currentCourseId, onTransfer, onClo
           </select>
         )}
         {error && <p className="text-red-600 text-sm mb-3">{error}</p>}
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <button onClick={handleTransfer} disabled={!targetId || busy || courses === null}
             className="bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition-colors">
             {busy ? 'Przenoszenie…' : 'Przenieś'}
@@ -654,7 +654,7 @@ function AddParticipantModal({ courseId, courseType, onSave, onClose }) {
           <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
         </div>
         <form onSubmit={submit} className="p-6 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="field-label">Imię</label>
               <input name="first_name" value={form.first_name} onChange={set} className="field-input" />
@@ -664,7 +664,7 @@ function AddParticipantModal({ courseId, courseType, onSave, onClose }) {
               <input name="last_name" value={form.last_name} onChange={set} className="field-input" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="field-label">PESEL</label>
               <input name="pesel" value={form.pesel} onChange={set} className="field-input font-mono" maxLength={11} />
@@ -674,7 +674,7 @@ function AddParticipantModal({ courseId, courseType, onSave, onClose }) {
               <input type="date" name="birth_date" value={form.birth_date} onChange={set} className="field-input" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="field-label">E-mail</label>
               <input type="email" name="email" value={form.email} onChange={set} className="field-input" />
@@ -686,7 +686,7 @@ function AddParticipantModal({ courseId, courseType, onSave, onClose }) {
           </div>
           <div className="border-t border-gray-100 pt-4">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Adres</p>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div>
                 <label className="field-label">Kod pocztowy</label>
                 <input name="zip_code" value={form.zip_code} onChange={set} className="field-input" />
@@ -696,7 +696,7 @@ function AddParticipantModal({ courseId, courseType, onSave, onClose }) {
                 <input name="city" value={form.city} onChange={set} className="field-input" />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3 mt-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
               <div>
                 <label className="field-label">Ulica</label>
                 <input name="street" value={form.street} onChange={set} className="field-input" />
@@ -714,7 +714,7 @@ function AddParticipantModal({ courseId, courseType, onSave, onClose }) {
           {courseType === 'recert' && (
             <div className="border-t border-gray-100 pt-4">
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Certyfikat (recertyfikacja)</p>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="field-label">Numer certyfikatu</label>
                   <input name="cert_number" value={form.cert_number} onChange={set} className="field-input" placeholder="np. KPP/2021/00123" />
@@ -727,7 +727,7 @@ function AddParticipantModal({ courseId, courseType, onSave, onClose }) {
             </div>
           )}
           <div className="border-t border-gray-100 pt-4 flex items-center gap-8">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm text-gray-700">Płatność:</span>
               <select name="payment_status" value={form.payment_status} onChange={set} className="text-sm border border-gray-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-red-500">
                 <option value="none">Brak</option>
@@ -1010,31 +1010,31 @@ function EnrollmentTable({ courseId, courseName, examDate, startDate, courseType
       )}
 
       {/* Toolbar */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between mb-4 gap-3">
         <p className="text-sm text-gray-500">
           {count} uczestnik{suffix}
           {reorderError && <span className="ml-3 text-red-600">{reorderError}</span>}
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {count > 1 && (
             <button
               onClick={sortAlphabetically}
               disabled={reordering}
               title="Ustawia Lp. według nazwisk"
-              className="text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 px-4 py-2 rounded-lg transition-colors disabled:opacity-50"
+              className="text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-50"
             >
               Ustaw alfabetycznie
             </button>
           )}
           <button
             onClick={() => exportToExcel(enrollments, courseName)}
-            className="flex items-center gap-1.5 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 active:bg-green-800 px-4 py-2 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 active:bg-green-800 whitespace-nowrap px-4 py-2 rounded-lg transition-colors"
           >
             <span>↓</span> Pobierz listę (.xlsx)
           </button>
           <button
             onClick={toggleEmailMode}
-            className={`flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg transition-colors ${
+            className={`flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap px-4 py-2 rounded-lg transition-colors ${
               emailMode
                 ? 'bg-gray-200 hover:bg-gray-300 text-gray-700'
                 : 'bg-blue-600 hover:bg-blue-700 text-white'
@@ -1044,7 +1044,7 @@ function EnrollmentTable({ courseId, courseName, examDate, startDate, courseType
           </button>
           <button
             onClick={toggleSmsMode}
-            className={`flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-lg transition-colors ${
+            className={`flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap px-4 py-2 rounded-lg transition-colors ${
               smsMode
                 ? 'bg-gray-200 hover:bg-gray-300 text-gray-700'
                 : 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -1054,7 +1054,7 @@ function EnrollmentTable({ courseId, courseName, examDate, startDate, courseType
           </button>
           <button
             onClick={() => setAddingParticipant(true)}
-            className="flex items-center gap-1.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 active:bg-red-800 px-4 py-2 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 active:bg-red-800 whitespace-nowrap px-4 py-2 rounded-lg transition-colors"
           >
             + Dodaj uczestnika
           </button>
@@ -1064,7 +1064,7 @@ function EnrollmentTable({ courseId, courseName, examDate, startDate, courseType
       {/* Panel SMS */}
       {smsMode && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 mb-4 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold text-emerald-900">
               Wybrano: <span className="text-emerald-700">{selected.size}</span> z {count}
             </p>
@@ -1087,7 +1087,7 @@ function EnrollmentTable({ courseId, courseName, examDate, startDate, courseType
             </span>
           </div>
           <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={handleSendSms}
                 disabled={smsSending || selected.size === 0 || !smsMessage.trim()}
@@ -1121,7 +1121,7 @@ function EnrollmentTable({ courseId, courseName, examDate, startDate, courseType
       {/* Panel email */}
       {emailMode && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold text-blue-900">
               Wybrano: <span className="text-blue-700">{selected.size}</span> z {count}
             </p>
@@ -1174,7 +1174,7 @@ function EnrollmentTable({ courseId, courseName, examDate, startDate, courseType
               <p className="text-xs text-red-600">Załączniki razem mogą mieć najwyżej 15 MB.</p>
             )}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={handleSend}
               disabled={sending || selected.size === 0 || !subject.trim() || !body.trim()}
@@ -1209,7 +1209,7 @@ function EnrollmentTable({ courseId, courseName, examDate, startDate, courseType
         <div className="p-12 text-center text-gray-400 text-sm">Brak zapisanych uczestników na ten kurs.</div>
       ) : (
       <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-max lg:min-w-0 text-sm">
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50 text-left">
               {(emailMode || smsMode) && <th className="px-4 py-3.5 w-10"></th>}
@@ -1445,17 +1445,17 @@ export default function CourseDetail() {
     }
   }
 
-  if (loading) return <div className="p-8 text-gray-400 text-sm">Ładowanie…</div>
-  if (error)   return <div className="p-8 text-red-600 text-sm">{error}</div>
+  if (loading) return <div className="p-4 sm:p-6 lg:p-8 text-gray-400 text-sm">Ładowanie…</div>
+  if (error)   return <div className="p-4 sm:p-6 lg:p-8 text-red-600 text-sm">{error}</div>
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <button onClick={() => navigate('/admin/courses')}
         className="text-sm text-gray-400 hover:text-red-600 transition-colors mb-6 block">
         ← Wróć do listy kursów
       </button>
 
-      <div className="flex items-start justify-between mb-2">
+      <div className="flex flex-wrap items-start justify-between mb-2 gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900">{course.name}</h1>
           <p className="text-gray-400 text-sm mt-1">
@@ -1467,7 +1467,7 @@ export default function CourseDetail() {
             {course.is_active ? 'Aktywny' : 'Nieaktywny'}
           </span>
           {deleteConfirm ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-gray-500">Na pewno usunąć kurs?</span>
               <button
                 onClick={handleDeleteCourse}
@@ -1490,10 +1490,10 @@ export default function CourseDetail() {
       </div>
 
       {/* Zakładki */}
-      <div className="flex gap-1 border-b border-gray-200 mt-6">
+      <div className="flex gap-1 border-b border-gray-200 mt-6 overflow-x-auto overflow-y-hidden -mx-4 px-4 sm:mx-0 sm:px-0">
         {[['dane', 'Dane kursu'], ['uczestnicy', `Uczestnicy (${course.max_participants - course.spots_left}/${course.max_participants})`], ['egzamin', 'Egzamin'], ['dokumenty', 'Dokumenty'], ['obsluga', 'Obsługa kursu']].map(([key, label]) => (
           <button key={key} onClick={() => setTab(key)}
-            className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+            className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-px ${
               tab === key ? 'border-red-600 text-red-600' : 'border-transparent text-gray-500 hover:text-gray-800'
             }`}>
             {label}
@@ -1775,7 +1775,7 @@ export function ExamTab({
           <button
             onClick={handleFillRandom}
             disabled={filling}
-            className="text-sm font-semibold px-4 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-colors"
+            className="text-sm font-semibold whitespace-nowrap px-4 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-colors"
           >
             {filling ? 'Zapisywanie…' : 'Wypełnij losowo'}
           </button>
@@ -1809,8 +1809,8 @@ export function ExamTab({
           Nie jesteś w komisji egzaminacyjnej tego kursu — oceny z egzaminu praktycznego wpisują jej członkowie.
         </p>
       ) : (<>
-      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
-        <table className="w-full text-sm">
+      <div className="bg-white rounded-2xl border border-gray-200 overflow-x-auto shadow-sm">
+        <table className="w-full min-w-max lg:min-w-0 text-sm">
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50 text-left">
               <th className="px-5 py-3.5 font-semibold text-gray-600 w-12">Lp.</th>
@@ -1983,16 +1983,16 @@ function DocumentsTab({ courseId, courseType }) {
         const isLoadingDocx = downloading === filename
         const isLoadingPdf  = downloading === `pdf_${filename}`
         return (
-          <div key={filename} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex items-center justify-between">
+          <div key={filename} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-gray-900">{label}</p>
               {description && <p className="text-xs text-gray-400 mt-0.5">{description}</p>}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => handleDownload(filename, label)}
                 disabled={isLoadingDocx || isLoadingPdf}
-                className={`flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
+                className={`flex items-center gap-1.5 text-sm font-semibold text-white whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
                   isDoneDocx ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700 active:bg-red-800'
                 }`}
               >
@@ -2001,7 +2001,7 @@ function DocumentsTab({ courseId, courseType }) {
               <button
                 onClick={() => handleDownloadPdf(filename, label)}
                 disabled={isLoadingDocx || isLoadingPdf}
-                className={`flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
+                className={`flex items-center gap-1.5 text-sm font-semibold text-white whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
                   isDonePdf ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-600 hover:bg-gray-700 active:bg-gray-800'
                 }`}
               >
@@ -2016,7 +2016,7 @@ function DocumentsTab({ courseId, courseType }) {
         const isDone = downloaded.has(key)
         const isLoading = downloading === key
         return (
-          <div key={key} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex items-center justify-between">
+          <div key={key} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-gray-900">{label}</p>
               {description && <p className="text-xs text-gray-400 mt-0.5">{description}</p>}
@@ -2024,7 +2024,7 @@ function DocumentsTab({ courseId, courseType }) {
             <button
               onClick={() => handleDownloadXlsx(filename, label)}
               disabled={isLoading}
-              className={`flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
+              className={`flex items-center gap-1.5 text-sm font-semibold text-white whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
                 isDone ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700 active:bg-red-800'
               }`}
             >
@@ -2042,12 +2042,12 @@ function DocumentsTab({ courseId, courseType }) {
         {courseFiles.length > 0 && (
           <div className="space-y-2 mb-5">
             {courseFiles.map(cf => (
-              <div key={cf.id} className="bg-white rounded-xl border border-gray-200 px-4 py-3 flex items-center justify-between">
+              <div key={cf.id} className="bg-white rounded-xl border border-gray-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-gray-900">{cf.label}</p>
                   <p className="text-xs text-gray-400">{cf.filename}</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => handleDownloadFile(cf)}
                     disabled={downloadingFile === cf.id || deletingFile === cf.id}
@@ -2069,7 +2069,7 @@ function DocumentsTab({ courseId, courseType }) {
         )}
 
         <form onSubmit={handleUpload} className="bg-gray-50 rounded-xl border border-dashed border-gray-300 p-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Nazwa pliku</label>
               <input
@@ -2094,7 +2094,7 @@ function DocumentsTab({ courseId, courseType }) {
           <button
             type="submit"
             disabled={uploading || !uploadFile}
-            className="text-sm font-semibold px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 transition-colors"
+            className="text-sm font-semibold whitespace-nowrap px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 transition-colors"
           >
             {uploading ? 'Przesyłanie…' : '+ Dodaj plik'}
           </button>
@@ -2225,7 +2225,7 @@ function CourseManagementTab({ courseId, courseType }) {
 
   return (
     <div className="mt-6 space-y-3">
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex items-center justify-between">
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-gray-900">Karta obecności uczestników</p>
           <p className="text-xs text-gray-400 mt-0.5">Osobny arkusz dla każdego uczestnika z jego danymi</p>
@@ -2233,7 +2233,7 @@ function CourseManagementTab({ courseId, courseType }) {
         <button
           onClick={handleDownloadAttendance}
           disabled={isLoadingAttendance}
-          className={`flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
+          className={`flex items-center gap-1.5 text-sm font-semibold text-white whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
             isDoneAttendance ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700 active:bg-red-800'
           }`}
         >
@@ -2241,7 +2241,7 @@ function CourseManagementTab({ courseId, courseType }) {
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex items-center justify-between">
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-gray-900">Certyfikaty wszystkich uczestników</p>
           <p className="text-xs text-gray-400 mt-0.5">Jeden plik .zip z certyfikatem .docx dla każdego uczestnika</p>
@@ -2249,7 +2249,7 @@ function CourseManagementTab({ courseId, courseType }) {
         <button
           onClick={handleDownloadCertificatesZip}
           disabled={isLoadingCertZip}
-          className={`flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
+          className={`flex items-center gap-1.5 text-sm font-semibold text-white whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
             isDoneCertZip ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700 active:bg-red-800'
           }`}
         >
@@ -2258,7 +2258,7 @@ function CourseManagementTab({ courseId, courseType }) {
       </div>
 
       {courseType === 'kpp' && (
-        <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-gray-900">Zaliczenia tematów KPP</p>
             <p className="text-xs text-gray-400 mt-0.5">Jeden plik .zip z dokumentem zaliczenia dla każdego uczestnika</p>
@@ -2266,7 +2266,7 @@ function CourseManagementTab({ courseId, courseType }) {
           <button
             onClick={handleDownloadZaliczeniaZip}
             disabled={isLoadingZaliczeniaZip}
-            className={`flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
+            className={`flex items-center gap-1.5 text-sm font-semibold text-white whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
               isDoneZaliczeniaZip ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700 active:bg-red-800'
             }`}
           >
@@ -2281,16 +2281,16 @@ function CourseManagementTab({ courseId, courseType }) {
         const isLoadingDocx = downloading === filename
         const isLoadingPdf  = downloading === `pdf_${filename}`
         return (
-          <div key={filename} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex items-center justify-between">
+          <div key={filename} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-gray-900">{label}</p>
               {description && <p className="text-xs text-gray-400 mt-0.5">{description}</p>}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => handleDownload(filename, label)}
                 disabled={isLoadingDocx || isLoadingPdf}
-                className={`flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
+                className={`flex items-center gap-1.5 text-sm font-semibold text-white whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
                   isDoneDocx ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700 active:bg-red-800'
                 }`}
               >
@@ -2299,7 +2299,7 @@ function CourseManagementTab({ courseId, courseType }) {
               <button
                 onClick={() => handleDownloadPdf(filename, label)}
                 disabled={isLoadingDocx || isLoadingPdf}
-                className={`flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
+                className={`flex items-center gap-1.5 text-sm font-semibold text-white whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
                   isDonePdf ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-600 hover:bg-gray-700 active:bg-gray-800'
                 }`}
               >
@@ -2314,7 +2314,7 @@ function CourseManagementTab({ courseId, courseType }) {
         const isDone    = downloaded.has(key)
         const isLoading = downloading === key
         return (
-          <div key={key} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex items-center justify-between">
+          <div key={key} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-gray-900">{label}</p>
               {description && <p className="text-xs text-gray-400 mt-0.5">{description}</p>}
@@ -2322,7 +2322,7 @@ function CourseManagementTab({ courseId, courseType }) {
             <button
               onClick={() => handleDownloadManagementXlsx(filename, label)}
               disabled={isLoading}
-              className={`flex items-center gap-1.5 text-sm font-semibold text-white px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
+              className={`flex items-center gap-1.5 text-sm font-semibold text-white whitespace-nowrap px-4 py-2 rounded-lg transition-colors disabled:opacity-60 ${
                 isDone ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700 active:bg-red-800'
               }`}
             >

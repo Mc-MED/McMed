@@ -152,7 +152,7 @@ function QuizEditor({ topic, onUpdated }) {
                   </div>
                 )}
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {q.choices.map((c, ci) => (
                   <div key={c.id} className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg ${c.is_correct ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-gray-500'}`}>
                     <span className="font-bold shrink-0">{LETTERS[ci]}.</span>
@@ -199,12 +199,12 @@ function QuizEditor({ topic, onUpdated }) {
           </div>
           <p className="text-xs text-gray-400 mb-3">Zaznacz kółko przy poprawnej odpowiedzi.</p>
           {err && <p className="text-xs text-red-600 mb-2">{err}</p>}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button onClick={handleSave} disabled={saving}
-              className="text-xs font-semibold px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-60 transition-colors">
+              className="text-xs font-semibold whitespace-nowrap px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-60 transition-colors">
               {saving ? '…' : 'Zapisz'}
             </button>
-            <button onClick={resetForm} className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">
+            <button onClick={resetForm} className="text-xs font-semibold whitespace-nowrap px-4 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">
               Anuluj
             </button>
           </div>
@@ -297,7 +297,7 @@ function TopicRow({ topic, onUpdated, onDeleted }) {
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
       {/* Nagłówek działu */}
-      <div className="flex items-center gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 sm:px-5 py-4">
         <button
           onClick={() => setExpanded(e => !e)}
           className="text-gray-400 hover:text-gray-700 transition-colors text-lg leading-none select-none w-5 shrink-0"
@@ -312,11 +312,11 @@ function TopicRow({ topic, onUpdated, onDeleted }) {
             value={newTitle}
             onChange={e => setNewTitle(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') saveTitle(); if (e.key === 'Escape') setEditingTitle(false) }}
-            className="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-300"
+            className="flex-1 min-w-[8rem] border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-300"
           />
         ) : (
           <span
-            className="flex-1 font-semibold text-gray-900 text-sm cursor-pointer"
+            className="flex-1 min-w-[8rem] font-semibold text-gray-900 text-sm cursor-pointer"
             onClick={() => setExpanded(e => !e)}
           >
             {topic.title}
@@ -391,7 +391,7 @@ function TopicRow({ topic, onUpdated, onDeleted }) {
 
           {/* Wgraj plik */}
           <div className="pt-2 flex items-center gap-3">
-            <label className={`inline-flex items-center gap-2 cursor-pointer bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors ${uploadingFile ? 'opacity-60 pointer-events-none' : ''}`}>
+            <label className={`inline-flex items-center gap-2 cursor-pointer bg-red-600 hover:bg-red-700 text-white text-xs font-semibold whitespace-nowrap px-4 py-2 rounded-lg transition-colors ${uploadingFile ? 'opacity-60 pointer-events-none' : ''}`}>
               📤 {uploadingFile ? 'Wgrywanie…' : 'Dodaj plik PDF'}
               <input ref={fileRef} type="file" accept="application/pdf" className="hidden" onChange={handleFileUpload} disabled={uploadingFile} />
             </label>
@@ -447,16 +447,16 @@ export default function Materials() {
   }
 
   return (
-    <div className="p-8 max-w-3xl">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-3xl">
       <h1 className="text-2xl font-extrabold text-gray-900 mb-1">Materiały kursowe</h1>
       <p className="text-gray-500 text-sm mb-8">Działy tematyczne z plikami PDF widoczne dla uczestników.</p>
 
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between mb-4 gap-3">
         <h2 className="text-lg font-bold text-gray-900">Działy tematyczne</h2>
         {!showAddForm && (
           <button
             onClick={() => setShowAddForm(true)}
-            className="flex items-center gap-1.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 whitespace-nowrap px-4 py-2 rounded-lg transition-colors"
           >
             + Dodaj dział
           </button>
@@ -466,7 +466,7 @@ export default function Materials() {
       {showAddForm && (
         <form onSubmit={handleAddTopic} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm mb-4">
           <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Nazwa nowego działu</label>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <input
               autoFocus
               value={newTopicTitle}

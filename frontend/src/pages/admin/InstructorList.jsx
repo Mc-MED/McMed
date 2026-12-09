@@ -90,28 +90,28 @@ export default function InstructorList() {
   }
 
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between mb-6">
+    <div className="p-4 sm:p-6 lg:p-8">
+      <div className="flex flex-wrap items-center justify-between mb-6 gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900">Ratownicy</h1>
           <p className="text-sm text-gray-400 mt-0.5">Baza instruktorów do wyboru przy tworzeniu kursu</p>
         </div>
         <button
           onClick={openCreate}
-          className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition-colors"
+          className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold whitespace-nowrap px-4 py-2.5 rounded-lg transition-colors"
         >
           + Dodaj ratownika
         </button>
       </div>
 
       {/* Tabela */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-x-auto">
         {loading ? (
           <p className="text-center text-gray-400 py-16 text-sm">Ładowanie instruktorów…</p>
         ) : instructors.length === 0 ? (
           <p className="text-center text-gray-400 py-16 text-sm">Brak ratowników w bazie.</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full min-w-max lg:min-w-0 text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50">
                 <th className="text-left px-5 py-3 font-semibold text-gray-600">Imię i nazwisko</th>
@@ -146,7 +146,7 @@ export default function InstructorList() {
                   <td className="px-5 py-3">
                     <div className="flex flex-col items-start gap-1">
                       <span className="text-xs text-gray-500">{inst.email || <span className="text-gray-300">brak emaila</span>}</span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className={`text-xs font-semibold px-2 py-0.5 rounded ${
                           inst.has_account ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-400'
                         }`}>
@@ -221,7 +221,7 @@ export default function InstructorList() {
             </div>
 
             <form onSubmit={handleSave} className="flex-1 px-6 py-6 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="Imię *" name="first_name" value={form.first_name} onChange={handleChange} />
                 <Field label="Nazwisko *" name="last_name" value={form.last_name} onChange={handleChange} />
               </div>
@@ -315,7 +315,7 @@ function StampCell({ instructor, kind, label, onChange }) {
       {hasStamp && url && (
         <img src={url} alt={`Pieczątka – ${instructor.full_name}`} className="h-10 max-w-[140px] object-contain" />
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <label className={`text-xs font-semibold text-red-600 hover:underline ${busy ? 'opacity-50 cursor-wait' : 'cursor-pointer'}`}>
           {busy ? 'Wysyłanie…' : hasStamp ? 'Zmień' : 'Dodaj skan'}
           <input type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" className="hidden" disabled={busy}
