@@ -87,8 +87,8 @@ function CourseCard({ enrollment, onCancelled, onDocuments }) {
         </div>
         <div className="text-right shrink-0">
           <div className="text-xs text-gray-400">Płatność</div>
-          <span className={`text-xs font-bold ${c.payment_status === 'paid' ? 'text-emerald-600' : c.payment_status === 'deposit' ? 'text-yellow-600' : 'text-orange-500'}`}>
-            {c.payment_status === 'paid' ? 'Opłacony' : c.payment_status === 'deposit' ? 'Zaliczka' : 'Brak'}
+          <span className={`text-xs font-bold ${c.payment_status === 'paid' ? 'text-emerald-600' : c.payment_status === 'deposit' ? 'text-yellow-600' : c.is_group ? 'text-gray-600' : 'text-orange-500'}`}>
+            {c.payment_status === 'paid' ? 'Opłacony' : c.payment_status === 'deposit' ? 'Zaliczka' : c.is_group ? 'Płaci firma' : 'Brak'}
           </span>
         </div>
       </div>
@@ -105,7 +105,7 @@ function CourseCard({ enrollment, onCancelled, onDocuments }) {
             {c.exam_location && <span className="text-gray-500 font-normal"> · {c.exam_location}</span>}
           </div>
         </div>
-        {c.price && (
+        {c.price && !c.is_group && (
           <div>
             <div className="text-xs text-gray-400 mb-0.5">Cena</div>
             <div className="font-medium text-gray-800">{c.price} zł</div>

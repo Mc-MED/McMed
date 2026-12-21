@@ -53,6 +53,9 @@ def payment_start(request, token):
     enrollment = _enrollment(token)
     if enrollment.payment_status == 'paid':
         return Response({'detail': 'Kurs jest już opłacony.'}, status=status.HTTP_400_BAD_REQUEST)
+    if enrollment.group_id:
+        return Response({'detail': 'Za ten kurs płaci firma – nie musisz nic wpłacać.'},
+                        status=status.HTTP_400_BAD_REQUEST)
     amount = amount_due(enrollment)
     if amount <= 0:
         return Response({'detail': 'Ten kurs nie ma ustalonej ceny.'}, status=status.HTTP_400_BAD_REQUEST)

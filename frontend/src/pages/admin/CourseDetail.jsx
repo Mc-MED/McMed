@@ -1,6 +1,8 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { adminFetchCourse, adminUpdateCourse, adminDeleteCourse, adminFetchEnrollments, adminReorderEnrollments, adminDeleteEnrollment, adminUpdateEnrollment, adminAnonymizeEnrollment, adminSoftDeleteEnrollment, adminFetchCourses, adminDownloadDocument, adminDownloadDocumentPdf, adminDownloadXlsx, adminDownloadAttendanceXlsx, adminFetchInstructors, adminSendEmail, adminSendSms, adminCreateEnrollment, adminDownloadCertificate, adminDownloadCertificatesZip, adminDownloadZaliczeniaZip } from '../../api/admin'
+import CourseGroupsTab from '../../components/CourseGroupsTab'
+import { paymentStatus } from '../../paymentStatus'
 import DeletionReasonModal from '../../components/DeletionReasonModal'
 import { DOCUMENT_ACCEPT, DOCUMENT_KINDS, adminDeleteDocument, adminDownloadStatement, adminOpenDocument, adminUploadDocument, checkDocumentFile, uploadErrorMessage } from '../../api/enrollmentDocuments'
 import { adminGetCourseFiles, adminUploadCourseFile, adminDownloadCourseFile, adminDeleteCourseFile } from '../../api/documents'
@@ -275,7 +277,7 @@ function exportToExcel(enrollments, courseName) {
     e.city,
     e.cert_number || '',
     formatDate(e.cert_date),
-    e.payment_status === 'paid' ? 'Opłacony' : e.payment_status === 'deposit' ? 'Zaliczka' : 'Brak',
+    paymentStatus(e).label,
     e.photo_consent ? 'Tak' : 'Nie',
     formatDateTime(e.created_at),
   ])
@@ -1309,12 +1311,12 @@ function EnrollmentTable({ courseId, courseName, examDate, startDate, courseType
                   <button
                     onClick={ev => { ev.stopPropagation(); if (!emailMode) handleToggleDeposit(e) }}
                     disabled={togglingDeposit === e.id || emailMode}
-                    title={emailMode ? '' : 'Kliknij, aby zmienić'}
+                    title={[e.group_name && `Grupa: ${e.group_name}`, !emailMode && 'Kliknij, aby zmienić'].filter(Boolean).join(' · ')}
                     className={`text-xs font-semibold px-2.5 py-1 rounded-full transition-opacity ${
                       togglingDeposit === e.id ? 'opacity-40 cursor-wait' : emailMode ? '' : 'hover:opacity-70 cursor-pointer'
-                    } ${e.payment_status === 'paid' ? 'bg-emerald-50 text-emerald-700' : e.payment_status === 'deposit' ? 'bg-yellow-50 text-yellow-700' : 'bg-orange-50 text-orange-600'}`}
+                    } ${paymentStatus(e).cls}`}
                   >
-                    {e.payment_status === 'paid' ? 'Opłacony' : e.payment_status === 'deposit' ? 'Zaliczka' : 'Brak'}
+                    {paymentStatus(e).label}
                   </button>
                 </td>
                 <td className="px-5 py-4">
@@ -1491,7 +1493,7 @@ export default function CourseDetail() {
 
       {/* Zakładki */}
       <div className="flex gap-1 border-b border-gray-200 mt-6 overflow-x-auto overflow-y-hidden -mx-4 px-4 sm:mx-0 sm:px-0">
-        {[['dane', 'Dane kursu'], ['uczestnicy', `Uczestnicy (${course.max_participants - course.spots_left}/${course.max_participants})`], ['egzamin', 'Egzamin'], ['dokumenty', 'Dokumenty'], ['obsluga', 'Obsługa kursu']].map(([key, label]) => (
+        {[['dane', 'Dane kursu'], ['uczestnicy', `Uczestnicy (${course.max_participants - course.spots_left}/${course.max_participants})`], ['grupy', 'Grupy zorganizowane'], ['egzamin', 'Egzamin'], ['dokumenty', 'Dokumenty'], ['obsluga', 'Obsługa kursu']].map(([key, label]) => (
           <button key={key} onClick={() => setTab(key)}
             className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors border-b-2 -mb-px ${
               tab === key ? 'border-red-600 text-red-600' : 'border-transparent text-gray-500 hover:text-gray-800'
@@ -1503,6 +1505,7 @@ export default function CourseDetail() {
 
       {tab === 'dane' && <div className="max-w-4xl"><CourseForm initial={course} onSaved={setCourse} /></div>}
       {tab === 'uczestnicy' && <EnrollmentTable courseId={id} courseName={course.name} examDate={course.exam_date} startDate={course.start_date} courseType={course.course_type} />}
+      {tab === 'grupy' && <div className="max-w-4xl"><CourseGroupsTab courseId={id} /></div>}
       {tab === 'egzamin' && <div className="max-w-5xl"><ExamTab courseId={id} course={course} /></div>}
       {tab === 'dokumenty' && <div className="max-w-4xl"><DocumentsTab courseId={id} courseType={course.course_type} /></div>}
       {tab === 'obsluga' && <div className="max-w-4xl"><CourseManagementTab courseId={id} courseType={course.course_type} /></div>}

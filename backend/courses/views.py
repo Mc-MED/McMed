@@ -13,16 +13,18 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 
-from .models import PRACTICAL_TASKS, Course, Enrollment, EnrollmentDocument, Instructor, Invoice, Payment, practical_field
+from .models import PRACTICAL_TASKS, Course, Enrollment, EnrollmentDocument, EnrollmentGroup, Instructor, Invoice, Payment, practical_field
 from .billing import (
     is_recent_pending, issue_proforma, issue_proforma_on_commit, mark_paid_and_invoice, mark_refunded, overpayment,
     payment_link, retry as retry_invoice,
 )
 from . import fakturownia
 from . import enrollment_documents as edocs
+from .groups import generate_code, resolve_group
 from .permissions import IsInstructor
 from .serializers import (
-    CourseSerializer, AdminCourseSerializer, EnrollmentSerializer, PublicEnrollmentSerializer,
+    CourseSerializer, AdminCourseSerializer, EnrollmentGroupSerializer, EnrollmentSerializer,
+    PublicEnrollmentSerializer,
     AdminEnrollmentCreateSerializer, InstructorSerializer, MyEnrollmentSerializer,
     InstructorCourseSerializer, InstructorEnrollmentSerializer, COMPANY_FIELDS, TERMS_REQUIRED_MSG, company_errors,
 )
@@ -41,6 +43,7 @@ logger = logging.getLogger(__name__)
 audit = logging.getLogger('audit')
 
 FULL_MSG = 'Brak wolnych miejsc na wybranym kursie.'
+GROUP_BILLING_MSG = 'Uczestnik jest w grupie zorganizowanej – za kurs płaci firma.'
 
 
 def _who(request):
@@ -87,6 +90,9 @@ class PublicEnrollView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
 
         vd = serializer.validated_data
+        group, group_error = resolve_group(vd['course'], request.data)
+        if group_error:
+            return Response({'group_code': group_error}, status=status.HTTP_400_BAD_REQUEST)
         email      = vd.get('email', '')
         first_name = vd.get('first_name', '')
         last_name  = vd.get('last_name', '')
@@ -124,14 +130,17 @@ class PublicEnrollView(generics.CreateAPIView):
                 return Response(self.PENDING_ACCOUNT, status=status.HTTP_400_BAD_REQUEST)
             from users.models import ActivationToken
             activation = ActivationToken.objects.create(user=user)
-            enrollment = serializer.save(user=user)
+            enrollment = serializer.save(user=user, group=group)
 
-        EnrollRateThrottle().record_success(request, self)
+        # Grupa często zapisuje się z jednej sieci (firma) — kod grupy zastępuje limit zapisów z IP
+        if group is None:
+            EnrollRateThrottle().record_success(request, self)
         self._send_enrollment_email(enrollment, activation.token)
-        issue_proforma_on_commit(enrollment)
+        if group is None:
+            issue_proforma_on_commit(enrollment)
 
         headers = self.get_success_headers(serializer.data)
-        return Response({**serializer.data, 'payment_url': payment_link(enrollment),
+        return Response({**serializer.data, 'payment_url': '' if group else payment_link(enrollment),
                          'documents_token': str(enrollment.payment_token)},
                         status=status.HTTP_201_CREATED, headers=headers)
 
@@ -153,8 +162,9 @@ class PublicEnrollView(generics.CreateAPIView):
             'Kurs':    course.name,
             'Termin':  termin,
             'Miejsce': course.city,
-            'Cena':    f'{course.price} zł',
         }
+        if enrollment.group_id is None:
+            course_info['Cena'] = f'{course.price} zł'
 
         send_activation_email(
             to_email=enrollment.email,
@@ -195,7 +205,7 @@ class AdminEnrollmentListView(generics.ListAPIView):
     serializer_class   = EnrollmentSerializer
 
     def get_queryset(self):
-        qs = Enrollment.objects.select_related('course').prefetch_related('documents')
+        qs = Enrollment.objects.select_related('course', 'group').prefetch_related('documents')
         deleted    = self.request.query_params.get('deleted')
         unassigned = self.request.query_params.get('unassigned')
         course_id  = self.request.query_params.get('course')
@@ -506,6 +516,9 @@ def enroll_me(request):
         return Response({'course': 'Brak wolnych miejsc na wybranym kursie.'}, status=status.HTTP_400_BAD_REQUEST)
     if request.data.get('terms_accepted') is not True:
         return Response({'terms_accepted': TERMS_REQUIRED_MSG}, status=status.HTTP_400_BAD_REQUEST)
+    group, group_error = resolve_group(course, request.data)
+    if group_error:
+        return Response({'group_code': group_error}, status=status.HTTP_400_BAD_REQUEST)
 
     active = _active_enrollment(request.user)
     if active:
@@ -576,9 +589,11 @@ def enroll_me(request):
             return Response(_active_enrollment_error(active), status=status.HTTP_400_BAD_REQUEST)
         if _lock_course_with_spot(course.pk) is None:
             return Response({'course': FULL_MSG}, status=status.HTTP_400_BAD_REQUEST)
-        enrollment = Enrollment.objects.create(user=request.user, course=course, **data)
-    issue_proforma_on_commit(enrollment)
-    return Response({'id': enrollment.id, 'payment_url': payment_link(enrollment)}, status=status.HTTP_201_CREATED)
+        enrollment = Enrollment.objects.create(user=request.user, course=course, group=group, **data)
+    if group is None:
+        issue_proforma_on_commit(enrollment)
+    return Response({'id': enrollment.id, 'payment_url': '' if group else payment_link(enrollment)},
+                    status=status.HTTP_201_CREATED)
 
 
 class MyEnrollmentsView(generics.ListAPIView):
@@ -735,6 +750,53 @@ def send_sms_to_enrollments(request):
     return Response({'sent': sent, 'failed': failed})
 
 
+# ─── Grupy zorganizowane (panel admina) ──────────────────────────────
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAdminUser])
+def course_groups(request, pk):
+    """Grupy kursu; POST `{"name"}` tworzy grupę z wygenerowanym kodem."""
+    course = get_object_or_404(Course, pk=pk)
+    if request.method == 'POST':
+        serializer = EnrollmentGroupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        group = serializer.save(course=course, code=generate_code())
+        audit.info('%s utworzył grupę %s (%s) na kursie %s', _who(request), group.pk, group.name, pk)
+        return Response(EnrollmentGroupSerializer(group).data, status=status.HTTP_201_CREATED)
+    groups = course.groups.prefetch_related('enrollments')
+    return Response(EnrollmentGroupSerializer(groups, many=True).data)
+
+
+@api_view(['PATCH', 'DELETE'])
+@permission_classes([IsAdminUser])
+def enrollment_group(request, pk):
+    """Zmiana nazwy, włączenie / wyłączenie kodu; usunąć można tylko grupę bez zapisów."""
+    group = get_object_or_404(EnrollmentGroup, pk=pk)
+    if request.method == 'DELETE':
+        if group.enrollments.exists():
+            return Response({'detail': 'Grupa ma zapisanych uczestników – możesz tylko wyłączyć jej kod.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        audit.info('%s usunął grupę %s (%s)', _who(request), pk, group.name)
+        group.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    serializer = EnrollmentGroupSerializer(group, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    audit.info('%s zmienił grupę %s: %s', _who(request), pk, dict(serializer.validated_data))
+    return Response(serializer.data)
+
+
+@api_view(['POST'])
+@permission_classes([IsAdminUser])
+def enrollment_leave_group(request, pk):
+    """Wypisanie z grupy: zapis zostaje, uczestnik płaci sam (proformę admin wystawia w Płatnościach)."""
+    enrollment = get_object_or_404(Enrollment, pk=pk, group__isnull=False)
+    audit.info('%s wypisał zapis %s z grupy %s', _who(request), pk, enrollment.group_id)
+    enrollment.group = None
+    enrollment.save(update_fields=['group'])
+    return Response({'ok': True})
+
+
 # ─── Płatności i faktury (panel admina) ──────────────────────────────
 
 def _invoice_dict(invoice):
@@ -757,7 +819,7 @@ def _invoice_dict(invoice):
 def course_payments(request, pk):
     course = get_object_or_404(Course, pk=pk)
     enrollments = (course.enrollments.filter(is_deleted=False)
-                   .prefetch_related('invoices', 'payments').order_by('position', 'created_at'))
+                   .select_related('group').prefetch_related('invoices', 'payments').order_by('position', 'created_at'))
     rows = []
     now = timezone.now()
     for lp, e in enumerate(enrollments, 1):
@@ -777,6 +839,7 @@ def course_payments(request, pk):
             'company_name':   e.company_name,
             'company_nip':    e.company_nip,
             'payment_status': e.payment_status,
+            'group_name':     e.group.name if e.group else '',
             'paid_method':    paid.method if paid else '',
             'paid_at':        paid.paid_at if paid else None,
             'online_pending': pending,
@@ -799,6 +862,8 @@ def enrollment_mark_paid(request, pk):
     if method not in (Payment.METHOD_CASH, Payment.METHOD_TRANSFER):
         return Response({'detail': 'Nieznany sposób płatności.'}, status=status.HTTP_400_BAD_REQUEST)
     enrollment = get_object_or_404(Enrollment, pk=pk, is_deleted=False, course__isnull=False)
+    if enrollment.group_id:
+        return Response({'detail': GROUP_BILLING_MSG}, status=status.HTTP_400_BAD_REQUEST)
     invoice = mark_paid_and_invoice(enrollment, method)
     audit.info('%s oznaczył zapis %s jako opłacony (%s)', _who(request), pk, method)
     return Response(_invoice_dict(invoice))
@@ -821,6 +886,8 @@ def payment_mark_refunded(request, pk):
 def enrollment_issue_proforma(request, pk):
     """Proforma dla zapisu, który jej nie ma (np. dodanego ręcznie przez admina)."""
     enrollment = get_object_or_404(Enrollment, pk=pk, is_deleted=False, course__isnull=False)
+    if enrollment.group_id:
+        return Response({'detail': GROUP_BILLING_MSG}, status=status.HTTP_400_BAD_REQUEST)
     issue_proforma(enrollment)
     proforma = enrollment.invoices.filter(kind=Invoice.KIND_PROFORMA).first()
     return Response(_invoice_dict(proforma))

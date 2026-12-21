@@ -235,10 +235,31 @@ class Course(models.Model):
         return math.ceil(self.max_participants / 6) if self.max_participants else 1
 
 
+class EnrollmentGroup(models.Model):
+    """Grupa zorganizowana na kursie — opłaca ją firma, uczestnicy zapisują się z kodem (courses/groups.py)."""
+    # SET_NULL: po usunięciu kursu zapisy zostają i nadal wiadomo, że opłaca je firma
+    course     = models.ForeignKey(Course, on_delete=models.SET_NULL, null=True, blank=True, related_name='groups')
+    name       = models.CharField(max_length=200)
+    code       = models.CharField(max_length=20, unique=True)
+    is_active  = models.BooleanField(default=True)  # wyłączony kod nie przyjmuje nowych zapisów
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f'{self.name} ({self.code})'
+
+
 class Enrollment(models.Model):
     course           = models.ForeignKey(Course, on_delete=models.SET_NULL, null=True, blank=True, related_name='enrollments')
     user             = models.ForeignKey(
                            get_user_model(), on_delete=models.SET_NULL,
+                           null=True, blank=True, related_name='enrollments',
+                       )
+    # Grupa zorganizowana: płaci firma → bez proformy i płatności online
+    group            = models.ForeignKey(
+                           EnrollmentGroup, on_delete=models.SET_NULL,
                            null=True, blank=True, related_name='enrollments',
                        )
     first_name       = models.CharField(max_length=100)

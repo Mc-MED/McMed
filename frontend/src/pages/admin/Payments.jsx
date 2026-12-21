@@ -114,7 +114,12 @@ export default function Payments() {
                     <div className="text-xs text-gray-400">{r.email}{r.phone && ` · ${r.phone}`}</div>
                   </td>
                   <td className="px-4 py-3">
-                    {r.invoice_company ? (
+                    {r.group_name ? (
+                      <>
+                        <div className="text-gray-800">{r.group_name}</div>
+                        <div className="text-xs text-gray-400">Grupa zorganizowana</div>
+                      </>
+                    ) : r.invoice_company ? (
                       <>
                         <div className="text-gray-800">{r.company_name}</div>
                         <div className="text-xs text-gray-400">NIP {r.company_nip}</div>
@@ -126,7 +131,7 @@ export default function Payments() {
                       <DocCell doc={r.proforma} busy={busy === `retry-${r.proforma.id}`}
                         onPdf={() => download(r.proforma)}
                         onRetry={() => run(`retry-${r.proforma.id}`, () => adminRetryInvoice(r.proforma.id))} />
-                    ) : r.invoice?.issued ? (
+                    ) : r.invoice?.issued || r.group_name ? (
                       <span className="text-gray-300">—</span>
                     ) : (
                       <button
@@ -151,7 +156,7 @@ export default function Payments() {
                     ) : <span className="text-gray-300">—</span>}
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    {!r.invoice && (
+                    {!r.invoice && !r.group_name && (
                       confirmId === r.id ? (
                         <span className="inline-flex items-center gap-2">
                           <select
@@ -206,6 +211,8 @@ function PaymentBadge({ row }) {
     return <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Opłacony (ręcznie)</span>
   if (row.payment_status === 'deposit')
     return <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-yellow-50 text-yellow-700">Zaliczka</span>
+  if (row.group_name)
+    return <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">Płaci firma</span>
   if (row.online_pending)
     return <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">Rozpoczęta online</span>
   return <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600">Brak wpłaty</span>

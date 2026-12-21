@@ -1,7 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 from .enrollment_documents import documents_dict
-from .models import COMMITTEE_ROLES, PRACTICAL_FIELDS, PRACTICAL_TASKS, Course, Enrollment, Instructor, practical_field
+from .models import COMMITTEE_ROLES, PRACTICAL_FIELDS, PRACTICAL_TASKS, Course, Enrollment, EnrollmentGroup, Instructor, practical_field
 
 
 class InstructorSerializer(serializers.ModelSerializer):
@@ -197,8 +197,27 @@ def company_errors(data):
     return errors
 
 
+class EnrollmentGroupSerializer(serializers.ModelSerializer):
+    """Grupa zorganizowana w panelu admina, z listą zapisanych."""
+    members    = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
+
+    def get_members(self, obj):
+        return [{'id': e.id, 'first_name': e.first_name, 'last_name': e.last_name, 'email': e.email, 'phone': e.phone}
+                for e in obj.enrollments.all() if not e.is_deleted]
+
+    def get_can_delete(self, obj):
+        return not obj.enrollments.all()
+
+    class Meta:
+        model  = EnrollmentGroup
+        fields = ['id', 'name', 'code', 'is_active', 'created_at', 'members', 'can_delete']
+        read_only_fields = ['id', 'code', 'created_at']
+
+
 class EnrollmentSerializer(ExamScoreValidationMixin, serializers.ModelSerializer):
-    documents = serializers.SerializerMethodField()
+    documents  = serializers.SerializerMethodField()
+    group_name = serializers.CharField(source='group.name', read_only=True, default='')
 
     def get_documents(self, obj):
         return documents_dict(obj)
@@ -231,7 +250,7 @@ class EnrollmentSerializer(ExamScoreValidationMixin, serializers.ModelSerializer
             'exam_committee_chair', 'exam_committee_member1', 'exam_committee_member2',
             'certificate_visible', 'created_at', 'position', 'terms_accepted_at',
             'is_deleted', 'deleted_at', 'deletion_reason', 'deletion_reason_display',
-            'invoice_company', *COMPANY_FIELDS, 'documents',
+            'invoice_company', *COMPANY_FIELDS, 'documents', 'group_name',
         ]
         read_only_fields = [
             'id', 'course_name', 'exam_date', 'created_at', 'position', 'terms_accepted_at', 'is_deleted', 'deleted_at', 'deletion_reason', 'deletion_reason_display',
@@ -427,6 +446,11 @@ class MyEnrollmentSerializer(serializers.ModelSerializer):
     def get_whatsapp_link(self, obj):
         return obj.course.whatsapp_link if obj.course else ''
 
+    is_group      = serializers.SerializerMethodField()
+
+    def get_is_group(self, obj):
+        return obj.group_id is not None
+
     whatsapp_link = serializers.SerializerMethodField()
     documents     = serializers.SerializerMethodField()
 
@@ -440,5 +464,5 @@ class MyEnrollmentSerializer(serializers.ModelSerializer):
             'course_city', 'start_date', 'end_date', 'exam_date', 'exam_location',
             'price', 'course_days', 'whatsapp_link',
             'first_name', 'last_name', 'payment_status', 'photo_consent', 'certificate_visible',
-            'cert_number', 'cert_date', 'created_at', 'documents',
+            'cert_number', 'cert_date', 'created_at', 'documents', 'is_group',
         ]

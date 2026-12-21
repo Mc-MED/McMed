@@ -114,6 +114,9 @@ McMed/
 | GET | `/api/courses/enrollments/list/` | Lista zapisów (opcjonalnie `?course=id`) |
 | DELETE | `/api/courses/enrollments/:id/` | Usuń zapis uczestnika |
 | POST | `/api/courses/admin/:id/enrollments/reorder/` | Nowa kolejność uczestników kursu: `{"order": [id, …]}` (wszyscy aktywni) |
+| GET/POST | `/api/courses/admin/:id/groups/` | Grupy zorganizowane kursu z zapisanymi; POST `{"name"}` generuje kod |
+| PATCH/DELETE | `/api/courses/groups/:id/` | Nazwa, `is_active` (włącz / wyłącz kod); usunąć można tylko grupę bez zapisów |
+| POST | `/api/courses/enrollments/:id/leave-group/` | Wypisz z grupy — zapis zostaje, uczestnik płaci sam |
 | POST | `/api/courses/instructors/:id/invite/` | Załóż konto prowadzącego i wyślij link do ustawienia hasła (72 h) |
 | GET/POST/DELETE | `/api/courses/instructors/:id/stamp/` | Skan pieczątki prowadzącego (podgląd PNG / wgranie JPG/PNG/PDF `file` / usunięcie; `?kind=director` — pieczątka kierownika podmiotu) |
 | GET | `/api/courses/admin/:id/payments/` | Uczestnicy kursu: proforma, wpłata, faktura, wysyłka mail/SMS |
@@ -203,6 +206,11 @@ Po zapisie ocen praktycznych członka komisji serializer wywołuje `Enrollment.r
 - Błąd Fakturowni, maila czy SMS-a nie przerywa zapisu ani płatności — widać go w Płatnościach („Wystaw ponownie” / „Wyślij ponownie”).
 - Tryby w `.env`: `P24_MODE` (fake / sandbox / production), `FAKTUROWNIA_MODE` (fake / live), `SMS_MODE` (log / live). Lokalnie: fake / fake / log. Sandbox P24 wymaga publicznego `BACKEND_URL` (ngrok).
 - `P24_MODE=sandbox` na produkcji (do czasu weryfikacji konta P24): wpłata kończy się statusem `test` — zapis zostaje nieopłacony, faktura nie powstaje, strona płatności proponuje przelew lub gotówkę.
+
+### Grupy zorganizowane (`courses/groups.py`)
+- `EnrollmentGroup` (kurs, nazwa firmy, wygenerowany `code`, `is_active`), `Enrollment.group`. Admin tworzy grupy w zakładce „Grupy zorganizowane” kursu (`components/CourseGroupsTab.jsx`); kod działa tylko na ten kurs.
+- Formularz zapisu (publiczny i `enroll_me`): `is_group: true` + `group_code` → zapis bez proformy, bez płatności (`payment_url` puste) i bez ceny w mailu. Zapisy z kodem nie zużywają limitu `enroll` z IP.
+- Dopóki zapis jest w grupie, proforma, „opłacony + faktura” i płatność online są zablokowane (400). Fakturę dla firmy wystawia się poza aplikacją.
 
 ### Dokumenty do recertyfikacji (`courses/enrollment_documents.py`)
 - `EnrollmentDocument`: skan certyfikatu KPP (`certificate`) i podpisane oświadczenie (`statement`), jeden plik danego rodzaju na zapis — nowy zastępuje stary. PDF / JPG / PNG do 10 MB (sprawdzana też zawartość pliku).

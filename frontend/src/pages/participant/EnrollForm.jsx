@@ -29,6 +29,8 @@ const EMPTY = {
   schedule_consent: false,
   cert_validity_consent: false,
   employment_consent: false,
+  is_group: false,  // grupa zorganizowana — płaci firma, zapis bez płatności i proformy
+  group_code: '',
   invoice_company: false,
   company_name: '',
   company_nip: '',
@@ -39,12 +41,18 @@ const EMPTY = {
 
 const COMPANY_KEYS = ['invoice_company', 'company_name', 'company_nip', 'company_zip_code', 'company_city', 'company_street']
 
-function companyData(form) {
+// Grupa zorganizowana: kod zamiast danych do faktury (faktura jest dla firmy, która zgłosiła grupę)
+function billingData(form) {
+  if (form.is_group) return { is_group: true, group_code: form.group_code.trim(), invoice_company: false }
   return Object.fromEntries(COMPANY_KEYS.map(k => [k, form[k]]))
 }
 
-function validateCompany(form) {
+function validateBilling(form) {
   const e = {}
+  if (form.is_group) {
+    if (!form.group_code.trim()) e.group_code = 'Podaj kod grupy.'
+    return e
+  }
   if (!form.invoice_company) return e
   if (!form.company_name.trim())   e.company_name = 'Podaj nazwę firmy.'
   if (!/^\d{10}$/.test(form.company_nip.replace(/[-\s]/g, ''))) e.company_nip = 'NIP musi mieć 10 cyfr.'
@@ -134,7 +142,7 @@ export default function EnrollForm() {
     const { name, value, type, checked } = e.target
     setForm(f => ({ ...f, [name]: type === 'checkbox' ? checked : value }))
     if (name === 'course') {
-      setErrors(er => ({ ...er, course: '', cert_validity_consent: '', employment_consent: '', schedule_consent: '' }))
+      setErrors(er => ({ ...er, course: '', group_code: '', cert_validity_consent: '', employment_consent: '', schedule_consent: '' }))
     } else {
       setErrors(er => ({ ...er, [name]: '' }))
     }
@@ -165,7 +173,7 @@ export default function EnrollForm() {
       if (!form.cert_validity_consent) e.cert_validity_consent = 'To oświadczenie jest wymagane.'
       if (!form.employment_consent)    e.employment_consent    = 'To oświadczenie jest wymagane.'
     }
-    return { ...e, ...validateCompany(form) }
+    return { ...e, ...validateBilling(form) }
   }
 
   async function handleSubmit(e) {
@@ -183,6 +191,7 @@ export default function EnrollForm() {
         ...form,
         birth_date: form.birth_date || null,
         cert_date:  form.cert_date  || null,
+        ...billingData(form),
       })
       await afterEnroll(courseMeta?.course_type, file => uploadDocumentByToken(data.documents_token, 'certificate', file))
       await finishEnroll(data, form.email)
@@ -277,6 +286,12 @@ export default function EnrollForm() {
             </div>
           )}
 
+          {form.is_group && (
+            <p className="text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-left mb-6">
+              Zapis w ramach grupy zorganizowanej – za kurs płaci firma, nie musisz nic wpłacać.
+            </p>
+          )}
+
           {paymentUrl && (
             <div className="bg-red-50 border border-red-100 rounded-xl px-4 py-4 text-left mb-6">
               <p className="text-sm text-gray-700 leading-relaxed mb-3">
@@ -368,7 +383,7 @@ export default function EnrollForm() {
       if (!form.cert_validity_consent) errs.cert_validity_consent = 'To oświadczenie jest wymagane.'
       if (!form.employment_consent)    errs.employment_consent    = 'To oświadczenie jest wymagane.'
     }
-    Object.assign(errs, validateCompany(form))
+    Object.assign(errs, validateBilling(form))
     if (Object.keys(errs).length) { setErrors(errs); return }
 
     setQuickError('')
@@ -376,13 +391,14 @@ export default function EnrollForm() {
     try {
       const { data } = await enrollMe(quickCourse, {
         terms_accepted: form.terms_accepted,
-        cert_number: form.cert_number, cert_date: form.cert_date || null, ...companyData(form),
+        cert_number: form.cert_number, cert_date: form.cert_date || null, ...billingData(form),
       })
       await afterEnroll(courseMeta?.course_type, file => uploadMyDocument(data.id, 'certificate', file))
       await finishEnroll(data, profile?.email || '')
     } catch (err) {
       setStatus('idle')
       const data = err.response?.data
+      if (data?.group_code) { setErrors({ group_code: data.group_code }); return }
       setQuickError(data?.course || data?.terms_accepted || data?.error || 'Wystąpił błąd. Spróbuj ponownie.')
     }
   }
@@ -412,7 +428,7 @@ export default function EnrollForm() {
       if (!form.cert_validity_consent) errs.cert_validity_consent = 'To oświadczenie jest wymagane.'
       if (!form.employment_consent)    errs.employment_consent    = 'To oświadczenie jest wymagane.'
     }
-    Object.assign(errs, validateCompany(form))
+    Object.assign(errs, validateBilling(form))
     if (Object.keys(errs).length) { setErrors(errs); return }
 
     setStatus('loading')
@@ -428,7 +444,7 @@ export default function EnrollForm() {
         photo_consent: form.photo_consent,
         cert_number: form.cert_number,
         cert_date: form.cert_date || null,
-        ...companyData(form),
+        ...billingData(form),
       })
       await afterEnroll(courseMeta?.course_type, file => uploadMyDocument(data.id, 'certificate', file))
       await finishEnroll(data, form.email || accountEmail)
@@ -503,10 +519,12 @@ export default function EnrollForm() {
             </div>
           </section>
 
-          <InvoiceSection form={form} errors={errors} onChange={handleChange} />
+          <GroupSection form={form} errors={errors} onChange={handleChange} />
+
+        {!form.is_group && <InvoiceSection form={form} errors={errors} onChange={handleChange} />}
 
           <PaymentSection course={selectedCourse} term={formatCourseDays(selectedCourse)} method={paymentMethod} onChange={setPaymentMethod}
-            terms={form.terms_accepted} onTermsChange={handleChange} termsError={errors.terms_accepted} />
+            isGroup={form.is_group} terms={form.terms_accepted} onTermsChange={handleChange} termsError={errors.terms_accepted} />
 
           <section className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <h2 className="text-base font-bold text-gray-900 mb-4">Zgody</h2>
@@ -546,7 +564,7 @@ export default function EnrollForm() {
             disabled={status === 'loading'}
             className="w-full bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-bold py-3.5 rounded-xl transition-colors text-sm"
           >
-            {status === 'loading' ? 'Wysyłanie…' : submitLabel(paymentMethod)}
+            {status === 'loading' ? 'Wysyłanie…' : submitLabel(paymentMethod, form.is_group)}
           </button>
         </form>
       </div>
@@ -672,10 +690,12 @@ export default function EnrollForm() {
           </div>
         </section>
 
-        <InvoiceSection form={form} errors={errors} onChange={handleChange} />
+        <GroupSection form={form} errors={errors} onChange={handleChange} />
+
+        {!form.is_group && <InvoiceSection form={form} errors={errors} onChange={handleChange} />}
 
         <PaymentSection course={selectedCourse} term={formatCourseDays(selectedCourse)} method={paymentMethod} onChange={setPaymentMethod}
-            terms={form.terms_accepted} onTermsChange={handleChange} termsError={errors.terms_accepted} />
+            isGroup={form.is_group} terms={form.terms_accepted} onTermsChange={handleChange} termsError={errors.terms_accepted} />
 
         {/* Konto – tylko dla niezalogowanych */}
         {!isLoggedIn && (
@@ -776,7 +796,7 @@ export default function EnrollForm() {
           disabled={status === 'loading'}
           className="w-full bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-bold py-3.5 rounded-xl transition-colors text-sm"
         >
-          {status === 'loading' ? 'Wysyłanie…' : submitLabel(paymentMethod)}
+          {status === 'loading' ? 'Wysyłanie…' : submitLabel(paymentMethod, form.is_group)}
         </button>
       </form>
     </div>
@@ -784,7 +804,8 @@ export default function EnrollForm() {
 }
 
 // Przycisk zamówienia zgodnie z ustawą o prawach konsumenta: „z obowiązkiem zapłaty”
-function submitLabel(method) {
+function submitLabel(method, isGroup) {
+  if (isGroup) return 'Zapisz się na kurs'
   return method === 'online'
     ? 'Zamawiam z obowiązkiem zapłaty – przejdź do płatności'
     : 'Zamawiam z obowiązkiem zapłaty'
@@ -795,7 +816,7 @@ function formatPrice(price) {
 }
 
 // „Koszyk”: kurs, cena i sposób płatności — tuż przed akceptacją regulaminu i przyciskiem zamówienia
-function PaymentSection({ course, term, method, onChange, terms, onTermsChange, termsError }) {
+function PaymentSection({ course, term, method, onChange, isGroup, terms, onTermsChange, termsError }) {
   const options = [
     {
       value: 'online',
@@ -811,23 +832,28 @@ function PaymentSection({ course, term, method, onChange, terms, onTermsChange, 
   ]
   return (
     <section className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-      <h2 className="text-base font-bold text-gray-900 mb-4">Podsumowanie i płatność</h2>
+      <h2 className="text-base font-bold text-gray-900 mb-4">{isGroup ? 'Podsumowanie' : 'Podsumowanie i płatność'}</h2>
       {course ? (
         <div className="flex items-start justify-between gap-4 p-4 bg-gray-50 rounded-lg border border-gray-200 text-sm">
           <div>
             <div className="font-semibold text-gray-900">{course.name}</div>
             <div className="text-gray-500 mt-0.5">{term}{course.city ? ` · ${course.city}` : ''}</div>
           </div>
-          <div className="text-right shrink-0">
-            <div className="text-xs text-gray-500">Do zapłaty</div>
-            <div className="text-lg font-extrabold text-gray-900">{formatPrice(course.price)}</div>
-            <div className="text-xs text-gray-500">cena brutto</div>
-          </div>
+          {isGroup ? (
+            <div className="text-right shrink-0 font-semibold text-gray-900">Płaci firma</div>
+          ) : (
+            <div className="text-right shrink-0">
+              <div className="text-xs text-gray-500">Do zapłaty</div>
+              <div className="text-lg font-extrabold text-gray-900">{formatPrice(course.price)}</div>
+              <div className="text-xs text-gray-500">cena brutto</div>
+            </div>
+          )}
         </div>
       ) : (
-        <p className="text-sm text-gray-400">Wybierz kurs, aby zobaczyć cenę.</p>
+        <p className="text-sm text-gray-400">{isGroup ? 'Wybierz kurs.' : 'Wybierz kurs, aby zobaczyć cenę.'}</p>
       )}
 
+      {!isGroup && <>
       <p className="text-sm font-semibold text-gray-900 mt-5 mb-2">Sposób płatności</p>
       <div className="space-y-2">
         {options.map(o => (
@@ -850,10 +876,30 @@ function PaymentSection({ course, term, method, onChange, terms, onTermsChange, 
           </label>
         ))}
       </div>
+      </>}
 
       <div className="border-t border-gray-100 mt-5 pt-5">
         <TermsConsent checked={terms} onChange={onTermsChange} error={termsError} />
       </div>
+    </section>
+  )
+}
+
+function GroupSection({ form, errors, onChange }) {
+  return (
+    <section className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+      <h2 className="text-base font-bold text-gray-900 mb-4">Grupa zorganizowana</h2>
+      <ConsentCheckbox
+        name="is_group" checked={form.is_group} onChange={onChange}
+        label="Zapisuję się w ramach grupy zorganizowanej – za kurs płaci firma"
+      />
+      {form.is_group && (
+        <div className="mt-4">
+          <Field label="Kod grupy" name="group_code" value={form.group_code} onChange={onChange} error={errors.group_code}
+            maxLength={20} autoComplete="off" autoCapitalize="characters" />
+          <p className="text-xs text-gray-400 mt-1">Kod otrzymasz od firmy, która zgłosiła grupę na kurs.</p>
+        </div>
+      )}
     </section>
   )
 }

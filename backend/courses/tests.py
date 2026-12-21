@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from users.models import PasswordResetToken
 from . import fakturownia
 from .billing import mark_paid_and_invoice
-from .models import Course, Enrollment, Instructor, Invoice, Payment
+from .models import Course, Enrollment, EnrollmentGroup, Instructor, Invoice, Payment
 
 User = get_user_model()
 
@@ -772,3 +772,92 @@ class InstructorStampTests(TestCase):
         enrollment = make_enrollment(course)
         doc = self.client.get(f'/api/documents/enrollments/{enrollment.id}/certyfikat/')
         self.assertEqual(Document(BytesIO(doc.content)).element.xml.count('name="Pieczatka'), 2)
+
+
+@override_settings(DEBUG=True, P24_MODE='fake', FAKTUROWNIA_MODE='fake', SMS_MODE='log',
+                   EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class EnrollmentGroupTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user('admin', 'admin@example.com', 'haslo12345', is_staff=True)
+        self.course = Course.objects.create(name='KPP', price='1200.00', max_participants=10)
+        self.group = EnrollmentGroup.objects.create(course=self.course, name='Firma', code='ABCD2345')
+
+    def enroll_public(self, **extra):
+        data = dict(
+            course=self.course.pk, first_name='Jan', last_name='Kowalski', pesel='90010112345',
+            birth_date='1990-01-01', email='jan@example.com', phone='500600700', zip_code='30-001',
+            city='Kraków', street='Długa', house_number='1', password='haslo12345', terms_accepted=True,
+        )
+        data.update(extra)
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post('/api/courses/enrollments/', data, format='json')
+
+    def test_group_enrollment_has_no_proforma_or_payment(self):
+        resp = self.enroll_public(is_group=True, group_code=' abcd-2345 ')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data['payment_url'], '')
+        enrollment = Enrollment.objects.get()
+        self.assertEqual(enrollment.group, self.group)
+        self.assertFalse(enrollment.invoices.exists())
+        self.assertEqual(len(mail.outbox), 1)  # tylko aktywacja konta
+        self.assertNotIn('1200', mail.outbox[0].body)
+        self.assertEqual(self.client.post(f'/api/payments/{enrollment.payment_token}/start/').status_code, 400)
+
+    def test_invalid_codes_are_rejected(self):
+        other = Course.objects.create(name='Inny', max_participants=10)
+        EnrollmentGroup.objects.create(course=other, name='Inna', code='WXYZ6789')
+        EnrollmentGroup.objects.create(course=self.course, name='Stara', code='STARA234', is_active=False)
+        for code in ('', 'ZLYKOD22', 'WXYZ6789', 'STARA234'):
+            resp = self.enroll_public(is_group=True, group_code=code)
+            self.assertEqual(resp.status_code, 400, code)
+            self.assertIn('group_code', resp.data)
+        self.assertFalse(Enrollment.objects.exists())
+        self.assertFalse(User.objects.filter(email='jan@example.com').exists())
+
+    def test_code_without_checkbox_is_ignored(self):
+        resp = self.enroll_public(is_group=False, group_code='ABCD2345')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        enrollment = Enrollment.objects.get()
+        self.assertIsNone(enrollment.group)
+        self.assertTrue(enrollment.invoices.exists())
+
+    def test_logged_in_participant_enrolls_with_code(self):
+        user = User.objects.create_user('jan@example.com', 'jan@example.com', 'haslo12345')
+        old = Course.objects.create(name='Stary', course_days=['2025-01-10', '2025-01-11'])
+        make_enrollment(old, user=user)
+        self.client.force_authenticate(user)
+        data = {'course': self.course.pk, 'terms_accepted': True, 'is_group': True, 'group_code': 'zly'}
+        self.assertIn('group_code', self.client.post('/api/courses/enroll-me/', data, format='json').data)
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post('/api/courses/enroll-me/', {**data, 'group_code': 'ABCD2345'}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data['payment_url'], '')
+        enrollment = Enrollment.objects.get(course=self.course)
+        self.assertEqual(enrollment.group, self.group)
+        self.assertFalse(enrollment.invoices.exists())
+        mine = self.client.get('/api/courses/my-enrollments/').data
+        self.assertEqual([e['is_group'] for e in mine], [True, False])
+
+    def test_admin_manages_groups(self):
+        url = f'/api/courses/admin/{self.course.pk}/groups/'
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.post(url, {'name': ''}, format='json').status_code, 400)
+        created = self.client.post(url, {'name': 'OSP', 'code': 'WLASNY'}, format='json').data
+        self.assertEqual(len(created['code']), 8)
+
+        enrollment = make_enrollment(self.course, group=self.group)
+        groups = self.client.get(url).data
+        self.assertEqual([len(g['members']) for g in groups], [1, 0])
+        self.assertEqual(self.client.delete(f'/api/courses/groups/{self.group.pk}/').status_code, 400)
+        self.assertEqual(self.client.delete(f"/api/courses/groups/{created['id']}/").status_code, 204)
+        resp = self.client.patch(f'/api/courses/groups/{self.group.pk}/', {'is_active': False}, format='json')
+        self.assertFalse(resp.data['is_active'])
+
+        row = self.client.get(f'/api/courses/admin/{self.course.pk}/payments/').data['enrollments'][0]
+        self.assertEqual(row['group_name'], 'Firma')
+        for action in ('proforma', 'mark-paid'):
+            self.assertEqual(self.client.post(f'/api/courses/enrollments/{enrollment.pk}/{action}/').status_code, 400)
+        self.assertEqual(self.client.post(f'/api/courses/enrollments/{enrollment.pk}/leave-group/').status_code, 200)
+        self.assertTrue(self.client.post(f'/api/courses/enrollments/{enrollment.pk}/proforma/').data['issued'])

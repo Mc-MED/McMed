@@ -165,6 +165,22 @@ export const adminDownloadZaliczeniaZip = async (courseId, docName) => {
 }
 
 // ─── Płatności i faktury ──────────────────────────────────────────────
+// Grupy zorganizowane (kody dla firm)
+export const adminFetchGroups = (courseId) =>
+  adminAxios.get(`/api/courses/admin/${courseId}/groups/`).then(r => r.data)
+
+export const adminCreateGroup = (courseId, name) =>
+  adminAxios.post(`/api/courses/admin/${courseId}/groups/`, { name }).then(r => r.data)
+
+export const adminUpdateGroup = (id, data) =>
+  adminAxios.patch(`/api/courses/groups/${id}/`, data).then(r => r.data)
+
+export const adminDeleteGroup = (id) =>
+  adminAxios.delete(`/api/courses/groups/${id}/`)
+
+export const adminLeaveGroup = (enrollmentId) =>
+  adminAxios.post(`/api/courses/enrollments/${enrollmentId}/leave-group/`)
+
 export const adminFetchCoursePayments = (courseId) =>
   adminAxios.get(`/api/courses/admin/${courseId}/payments/`).then(r => r.data)
 
